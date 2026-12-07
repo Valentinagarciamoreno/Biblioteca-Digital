@@ -6,6 +6,7 @@ import co.edu.sena.bibliotecadigital.dao.UsuarioDaoJdbc;
 import co.edu.sena.bibliotecadigital.vista.LectorConsola;
 import co.edu.sena.bibliotecadigital.vista.MenuLibros;
 import co.edu.sena.bibliotecadigital.vista.MenuUsuarios;
+import java.nio.charset.Charset;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Scanner;
@@ -21,7 +22,10 @@ public class Aplicacion {
         if (!probarConexion()) {
             return;
         }
-        Scanner escaner = new Scanner(System.in);
+        // Se lee el teclado con la misma codificación de la consola para que
+        // las tildes y la ñ se guarden bien en la base de datos.
+        Charset codificacion = System.console() != null ? System.console().charset() : Charset.defaultCharset();
+        Scanner escaner = new Scanner(System.in, codificacion);
         LectorConsola lector = new LectorConsola(escaner);
         MenuLibros menuLibros = new MenuLibros(new LibroDaoJdbc(), lector);
         MenuUsuarios menuUsuarios = new MenuUsuarios(new UsuarioDaoJdbc(), lector);
