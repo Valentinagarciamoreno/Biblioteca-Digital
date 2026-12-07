@@ -4,15 +4,18 @@ import java.time.LocalDateTime;
 
 /**
  * Lector registrado en la Biblioteca Digital (tabla {@code usuario}).
+ * Hereda de {@link Persona} el id, el nombre y el email.
  *
  * <p>Nunca guarda la contraseña en texto plano: solo su resumen
  * ({@code claveHash}) y la sal con la que se calculó.</p>
  */
-public class Usuario {
+public class Usuario extends Persona {
 
-    private int idUsuario;
-    private String nombre;
-    private String correo;
+    public static final String MEMBRESIA_BASICA = "Básica";
+    public static final String MEMBRESIA_PREMIUM = "Premium";
+
+    private String tipoMembresia;
+    private int maxPrestamos;
     private String claveHash;
     private String claveSal;
     private LocalDateTime fechaRegistro;
@@ -20,33 +23,26 @@ public class Usuario {
     public Usuario() {
     }
 
-    public Usuario(String nombre, String correo) {
-        this.nombre = nombre;
-        this.correo = correo;
+    public Usuario(String nombre, String email, String tipoMembresia, int maxPrestamos) {
+        super(nombre, email);
+        this.tipoMembresia = tipoMembresia;
+        this.maxPrestamos = maxPrestamos;
     }
 
-    public int getIdUsuario() {
-        return idUsuario;
+    public String getTipoMembresia() {
+        return tipoMembresia;
     }
 
-    public void setIdUsuario(int idUsuario) {
-        this.idUsuario = idUsuario;
+    public void setTipoMembresia(String tipoMembresia) {
+        this.tipoMembresia = tipoMembresia;
     }
 
-    public String getNombre() {
-        return nombre;
+    public int getMaxPrestamos() {
+        return maxPrestamos;
     }
 
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
-    }
-
-    public String getCorreo() {
-        return correo;
-    }
-
-    public void setCorreo(String correo) {
-        this.correo = correo;
+    public void setMaxPrestamos(int maxPrestamos) {
+        this.maxPrestamos = maxPrestamos;
     }
 
     public String getClaveHash() {
@@ -75,6 +71,7 @@ public class Usuario {
 
     @Override
     public String toString() {
-        return String.format("%-4d %-25s %-30s %s", idUsuario, nombre, correo, fechaRegistro);
+        return String.format("%-4d %-22s %-28s %-10s %d",
+                getId(), getNombre(), getEmail(), tipoMembresia, maxPrestamos);
     }
 }

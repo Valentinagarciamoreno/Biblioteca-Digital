@@ -8,10 +8,27 @@ principales del sistema:
 
 | Módulo   | Insertar          | Consultar                                    | Actualizar                       | Eliminar          |
 |----------|-------------------|----------------------------------------------|----------------------------------|-------------------|
-| Libros   | Registrar libro   | Listar todos, por id, por título o autor     | Título, autor, portada, valoración | Por id, con confirmación |
-| Usuarios | Registrar usuario | Listar todos, por id, por correo, inicio de sesión | Nombre, correo y contraseña      | Por id, con confirmación |
+| Libros   | Registrar libro   | Listar todos, por id, por título, autor o ISBN | ISBN, título, autor, portada, valoración y estado | Por id, con confirmación |
+| Usuarios | Registrar usuario | Listar todos, por id, por email, inicio de sesión | Nombre, email, membresía, máx. préstamos y contraseña | Por id, con confirmación |
 
 Las contraseñas no se guardan en texto plano: se guarda su resumen SHA-256 con una sal aleatoria.
+
+## Relación con el diagrama de clases
+
+El módulo implementa las clases **Persona**, **Usuario** y **Libro** del diagrama de clases
+(evidencia GA4-220501095-AA2-EV04):
+
+| Diagrama de clases | Código Java | Tabla MySQL |
+|---|---|---|
+| `Persona` (abstracta): id, nombre, email | `modelo/Persona.java` (clase abstracta) | — (sus datos van en `usuario`) |
+| `Usuario` hereda de `Persona`: tipoMembresia, maxPrestamos | `modelo/Usuario.java` (`extends Persona`) | `usuario` |
+| `Libro`: isbn, titulo, autor, estado | `modelo/Libro.java` | `libro` |
+| `Libro.actualizarEstado()` | `Libro.actualizarEstado(String)` (solo acepta Disponible, Prestado, No disponible) | restricción `ck_libro_estado` |
+| `Libro.validarDisponibilidad()` | `Libro.validarDisponibilidad()` (devuelve `true` si está Disponible) | — |
+
+Además se agregan los datos que ya usa el sitio web (colores de portada y valoración) y la
+contraseña que pide la pantalla de Registro. Las clases `Prestamo`, `Catalogo` y `Bibliotecario`
+del diagrama corresponden a módulos posteriores.
 
 ## Estructura
 
@@ -24,7 +41,7 @@ modulo-jdbc/
     └── java/co/edu/sena/bibliotecadigital/
         ├── Aplicacion.java         Punto de entrada (menú principal)
         ├── conexion/ConexionBD     Abre las conexiones JDBC (DriverManager)
-        ├── modelo/                 Libro, Usuario (clases de entidad)
+        ├── modelo/                 Persona (abstracta), Usuario, Libro
         ├── dao/                    LibroDao, UsuarioDao (interfaces) y sus
         │                           implementaciones LibroDaoJdbc, UsuarioDaoJdbc
         ├── util/CifradoClave       Resumen SHA-256 de contraseñas
@@ -38,11 +55,11 @@ Se usa el patrón **DAO** (Data Access Object): la vista nunca escribe SQL; solo
 ## Estándares de codificación
 
 - **Paquetes:** minúsculas, dominio invertido: `co.edu.sena.bibliotecadigital.dao`.
-- **Clases e interfaces:** sustantivos en PascalCase: `Libro`, `LibroDao`, `LibroDaoJdbc`.
-- **Métodos:** verbos en camelCase: `insertar`, `buscarPorId`, `listarTodos`, `actualizar`, `eliminar`.
-- **Variables y atributos:** camelCase descriptivo: `idLibro`, `colorPortadaA`, `fechaRegistro`.
-- **Constantes:** MAYÚSCULAS con guion bajo: `SQL_INSERTAR`, `LONGITUD_MINIMA_CLAVE`.
-- **Base de datos:** tablas en singular y columnas en snake_case: `libro.id_libro`, `usuario.clave_hash`.
+- **Clases e interfaces:** sustantivos en PascalCase: `Persona`, `Libro`, `LibroDao`, `LibroDaoJdbc`.
+- **Métodos:** verbos en camelCase: `insertar`, `buscarPorId`, `actualizarEstado`, `validarDisponibilidad`.
+- **Variables y atributos:** camelCase descriptivo: `idLibro`, `tipoMembresia`, `maxPrestamos`.
+- **Constantes:** MAYÚSCULAS con guion bajo: `SQL_INSERTAR`, `ESTADO_DISPONIBLE`.
+- **Base de datos:** tablas en singular y columnas en snake_case: `libro.id_libro`, `usuario.tipo_membresia`.
 
 ## Cómo ejecutarlo
 

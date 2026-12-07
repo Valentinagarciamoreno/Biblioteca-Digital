@@ -15,11 +15,11 @@ public interface UsuarioDao {
 
     Optional<Usuario> buscarPorId(int idUsuario) throws SQLException;
 
-    Optional<Usuario> buscarPorCorreo(String correo) throws SQLException;
+    Optional<Usuario> buscarPorEmail(String email) throws SQLException;
 
     List<Usuario> listarTodos() throws SQLException;
 
-    /** Cambia nombre y correo. @return {@code true} si el usuario existía */
+    /** Cambia nombre, email, tipo de membresía y máximo de préstamos. @return {@code true} si el usuario existía */
     boolean actualizar(Usuario usuario) throws SQLException;
 
     /** Cambia la contraseña. @return {@code true} si el usuario existía */
@@ -28,6 +28,6 @@ public interface UsuarioDao {
     /** @return {@code true} si existía un usuario con ese id y se borró */
     boolean eliminar(int idUsuario) throws SQLException;
 
-    /** Comprueba correo y contraseña, como lo hará la pantalla "Iniciar sesión". */
-    Optional<Usuario> autenticar(String correo, String clave) throws SQLException;
+    /** Comprueba email y contraseña, como lo hará la pantalla "Iniciar sesión". */
+    Optional<Usuario> autenticar(String email, String clave) throws SQLException;
 }

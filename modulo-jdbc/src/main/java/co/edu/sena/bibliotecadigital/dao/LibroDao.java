@@ -17,7 +17,7 @@ public interface LibroDao {
 
     List<Libro> listarTodos() throws SQLException;
 
-    /** Busca libros cuyo título o autor contengan el texto (sin importar mayúsculas). */
+    /** Busca libros cuyo título, autor o ISBN contengan el texto (sin importar mayúsculas). */
     List<Libro> buscarPorTexto(String texto) throws SQLException;
 
     /** @return {@code true} si existía un libro con ese id y se modificó */

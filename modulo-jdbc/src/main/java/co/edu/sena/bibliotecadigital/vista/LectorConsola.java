@@ -1,15 +1,20 @@
 package co.edu.sena.bibliotecadigital.vista;
 
+import java.util.List;
 import java.util.Scanner;
 import java.util.regex.Pattern;
 
 /**
  * Pide datos por teclado y repite la pregunta hasta que la respuesta sea válida.
+ *
+ * <p>En los métodos que reciben un {@code valorActual} (usados al actualizar),
+ * dejar la respuesta vacía conserva ese valor.</p>
  */
 public class LectorConsola {
 
-    private static final Pattern PATRON_CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern PATRON_EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern PATRON_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
+    private static final Pattern PATRON_ISBN = Pattern.compile("^[0-9][0-9-]{8,15}[0-9Xx]$");
     public static final int LONGITUD_MINIMA_CLAVE = 6;
 
     private final Scanner escaner;
@@ -23,7 +28,6 @@ public class LectorConsola {
         return escaner.nextLine().trim();
     }
 
-    /** Texto obligatorio. Si hay valor actual y se deja vacío, se conserva. */
     public String leerTextoObligatorio(String mensaje, String valorActual, int longitudMaxima) {
         while (true) {
             String texto = leerTexto(conValorActual(mensaje, valorActual));
@@ -40,6 +44,20 @@ public class LectorConsola {
         }
     }
 
+    /** ISBN opcional (10 o 13 dígitos, con o sin guiones). Devuelve {@code null} si se deja vacío. */
+    public String leerIsbn(String mensaje, String valorActual) {
+        while (true) {
+            String texto = leerTexto(conValorActual(mensaje, valorActual));
+            if (texto.isEmpty()) {
+                return valorActual;
+            }
+            if (PATRON_ISBN.matcher(texto).matches()) {
+                return texto.toUpperCase();
+            }
+            System.out.println("  Usa un ISBN de 10 o 13 dígitos, por ejemplo 978-84-376-0494-7.");
+        }
+    }
+
     public int leerEntero(String mensaje) {
         while (true) {
             String texto = leerTexto(mensaje);
@@ -51,22 +69,33 @@ public class LectorConsola {
         }
     }
 
-    public int leerValoracion(String mensaje, Integer valorActual) {
+    public int leerEnteroEnRango(String mensaje, int minimo, int maximo, Integer valorActual) {
         while (true) {
             String texto = leerTexto(conValorActual(mensaje, valorActual == null ? null : valorActual.toString()));
             if (texto.isEmpty() && valorActual != null) {
                 return valorActual;
             }
             try {
-                int valoracion = Integer.parseInt(texto);
-                if (valoracion >= 1 && valoracion <= 5) {
-                    return valoracion;
+                int numero = Integer.parseInt(texto);
+                if (numero >= minimo && numero <= maximo) {
+                    return numero;
                 }
             } catch (NumberFormatException e) {
                 // Se muestra el mismo aviso abajo.
             }
-            System.out.println("  La valoración debe ser un número del 1 al 5.");
+            System.out.println("  Escribe un número del " + minimo + " al " + maximo + ".");
         }
+    }
+
+    /** Muestra las opciones numeradas y devuelve la elegida. */
+    public String leerOpcion(String mensaje, List<String> opciones, String valorActual) {
+        System.out.println(mensaje + ":");
+        for (int i = 0; i < opciones.size(); i++) {
+            System.out.println("  " + (i + 1) + ". " + opciones.get(i));
+        }
+        int elegida = leerEnteroEnRango("Elige una opción", 1, opciones.size(),
+                valorActual == null ? null : opciones.indexOf(valorActual) + 1);
+        return opciones.get(elegida - 1);
     }
 
     public String leerColor(String mensaje, String valorActual) {
@@ -82,16 +111,16 @@ public class LectorConsola {
         }
     }
 
-    public String leerCorreo(String mensaje, String valorActual) {
+    public String leerEmail(String mensaje, String valorActual) {
         while (true) {
             String texto = leerTexto(conValorActual(mensaje, valorActual));
             if (texto.isEmpty() && valorActual != null) {
                 return valorActual;
             }
-            if (texto.length() <= 120 && PATRON_CORREO.matcher(texto).matches()) {
+            if (texto.length() <= 120 && PATRON_EMAIL.matcher(texto).matches()) {
                 return texto;
             }
-            System.out.println("  Escribe un correo válido, por ejemplo tucorreo@ejemplo.com.");
+            System.out.println("  Escribe un email válido, por ejemplo tucorreo@ejemplo.com.");
         }
     }
 

@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -21,18 +22,18 @@ import java.util.Optional;
 public class LibroDaoJdbc implements LibroDao {
 
     private static final String SQL_INSERTAR =
-            "INSERT INTO libro (titulo, autor, color_portada_a, color_portada_b, valoracion) "
-            + "VALUES (?, ?, ?, ?, ?)";
+            "INSERT INTO libro (isbn, titulo, autor, estado, color_portada_a, color_portada_b, valoracion) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?)";
     private static final String SQL_SELECCIONAR =
-            "SELECT id_libro, titulo, autor, color_portada_a, color_portada_b, valoracion, fecha_registro "
-            + "FROM libro";
+            "SELECT id_libro, isbn, titulo, autor, estado, color_portada_a, color_portada_b, valoracion, "
+            + "fecha_registro FROM libro";
     private static final String SQL_BUSCAR_POR_ID = SQL_SELECCIONAR + " WHERE id_libro = ?";
     private static final String SQL_LISTAR_TODOS = SQL_SELECCIONAR + " ORDER BY titulo";
     private static final String SQL_BUSCAR_POR_TEXTO =
-            SQL_SELECCIONAR + " WHERE titulo LIKE ? OR autor LIKE ? ORDER BY titulo";
+            SQL_SELECCIONAR + " WHERE titulo LIKE ? OR autor LIKE ? OR isbn LIKE ? ORDER BY titulo";
     private static final String SQL_ACTUALIZAR =
-            "UPDATE libro SET titulo = ?, autor = ?, color_portada_a = ?, color_portada_b = ?, valoracion = ? "
-            + "WHERE id_libro = ?";
+            "UPDATE libro SET isbn = ?, titulo = ?, autor = ?, estado = ?, color_portada_a = ?, "
+            + "color_portada_b = ?, valoracion = ? WHERE id_libro = ?";
     private static final String SQL_ELIMINAR = "DELETE FROM libro WHERE id_libro = ?";
 
     @Override
@@ -77,6 +78,7 @@ public class LibroDaoJdbc implements LibroDao {
              PreparedStatement sentencia = conexion.prepareStatement(SQL_BUSCAR_POR_TEXTO)) {
             sentencia.setString(1, patron);
             sentencia.setString(2, patron);
+            sentencia.setString(3, patron);
             try (ResultSet resultado = sentencia.executeQuery()) {
                 return convertirFilas(resultado);
             }
@@ -88,7 +90,7 @@ public class LibroDaoJdbc implements LibroDao {
         try (Connection conexion = ConexionBD.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(SQL_ACTUALIZAR)) {
             asignarParametros(sentencia, libro);
-            sentencia.setInt(6, libro.getIdLibro());
+            sentencia.setInt(8, libro.getIdLibro());
             return sentencia.executeUpdate() > 0;
         }
     }
@@ -102,13 +104,19 @@ public class LibroDaoJdbc implements LibroDao {
         }
     }
 
-    /** Llena los 5 primeros parámetros, comunes a INSERT y UPDATE. */
+    /** Llena los 7 primeros parámetros, comunes a INSERT y UPDATE. */
     private void asignarParametros(PreparedStatement sentencia, Libro libro) throws SQLException {
-        sentencia.setString(1, libro.getTitulo());
-        sentencia.setString(2, libro.getAutor());
-        sentencia.setString(3, libro.getColorPortadaA());
-        sentencia.setString(4, libro.getColorPortadaB());
-        sentencia.setInt(5, libro.getValoracion());
+        if (libro.getIsbn() == null || libro.getIsbn().isBlank()) {
+            sentencia.setNull(1, Types.VARCHAR);
+        } else {
+            sentencia.setString(1, libro.getIsbn());
+        }
+        sentencia.setString(2, libro.getTitulo());
+        sentencia.setString(3, libro.getAutor());
+        sentencia.setString(4, libro.getEstado());
+        sentencia.setString(5, libro.getColorPortadaA());
+        sentencia.setString(6, libro.getColorPortadaB());
+        sentencia.setInt(7, libro.getValoracion());
     }
 
     private List<Libro> convertirFilas(ResultSet resultado) throws SQLException {
@@ -122,8 +130,10 @@ public class LibroDaoJdbc implements LibroDao {
     private Libro convertirFila(ResultSet resultado) throws SQLException {
         Libro libro = new Libro();
         libro.setIdLibro(resultado.getInt("id_libro"));
+        libro.setIsbn(resultado.getString("isbn"));
         libro.setTitulo(resultado.getString("titulo"));
         libro.setAutor(resultado.getString("autor"));
+        libro.actualizarEstado(resultado.getString("estado"));
         libro.setColorPortadaA(resultado.getString("color_portada_a"));
         libro.setColorPortadaB(resultado.getString("color_portada_b"));
         libro.setValoracion(resultado.getInt("valoracion"));
