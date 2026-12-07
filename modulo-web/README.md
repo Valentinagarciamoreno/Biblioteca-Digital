@@ -81,6 +81,10 @@ Probado sobre Tomcat 10.1 y MariaDB 10.11 (compatible con MySQL 8) con peticione
 | Editar usuario; eliminar la propia cuenta | Actualiza; lo impide |
 | Tildes y «ñ» en formularios y páginas | Correcto (UTF-8 de punta a punta) |
 
+## Capturas de pantalla
+
+En [`docs/evidencias/EV02_modulo-web`](../docs/evidencias/EV02_modulo-web) hay 13 capturas del recorrido completo (GET, POST, validaciones, crear, editar y eliminar).
+
 ## Cómo ejecutarlo
 
 Requisitos: **JDK 17**, **Maven 3.9**, **MySQL 8** y **Apache Tomcat 10.1** (Tomcat 9 o anterior no sirve:
