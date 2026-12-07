@@ -18,6 +18,8 @@ Google Apps Script (V8), HTML, CSS y JavaScript. El despliegue se hace con
 ## Estructura
 
 - `src/`: código de la aplicación.
+- `modulo-jdbc/`: módulo de administración en Java con JDBC y MySQL (CRUD de libros y usuarios).
+  Ver [modulo-jdbc/README.md](modulo-jdbc/README.md).
 - `docs/`: documentación técnica.
 
 ## Despliegue
