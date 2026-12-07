@@ -1,19 +1,81 @@
 <!--
   Lector.html — pantalla para leer un libro.
-  "libro" (título, autor, valoración), "paginas" (el texto de muestra) y
-  "similares" (otros libros del mismo autor) vienen de Code.gs. Pasar de
-  página, cambiar el tamaño de letra y marcar favorito pasan aquí mismo,
-  en el navegador, con JavaScript — no hace falta volver a pedirle nada
-  al servidor.
+  "libro" (título, autor, valoración), "paginas" (el texto de muestra),
+  "similares" (otros libros del mismo autor) y "autorLibro" (biografía)
+  vienen de Code.gs. Todo lo demás pasa aquí mismo, en el navegador:
+  pasar de página, tamaño de letra, favoritos, la voz que lee en voz alta,
+  el tiempo de lectura, las citas guardadas y la celebración al terminar.
 -->
 <!DOCTYPE html>
 <html>
 <head>
   <base target="_top">
   <?!= include('Stylesheet'); ?>
+  <style>
+    .rd-bar { padding-right: 66px; } /* espacio para el botón de tema */
+    .rd-tools { flex-wrap: wrap; }
+    .rd-a.activo { background: var(--bd-accent); color: #fff; }
+    .rd-tiempo { font-size: 12px; color: rgba(255,255,255,.75); margin-right: 6px; align-self: center; white-space: nowrap; }
+
+    /* Barra de la voz lectora */
+    .rd-voz {
+      display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+      padding: 12px 16px; background: var(--bd-card); border-bottom: 1px solid var(--bd-line); font-size: 13.5px; color: var(--bd-ink);
+    }
+    .rd-voz button {
+      border: none; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-family: Inter, sans-serif; font-weight: 600; font-size: 13.5px;
+      background: var(--bd-accent); color: #fff; transition: transform .15s;
+    }
+    .rd-voz button:hover { transform: scale(1.05); }
+    .rd-voz button.secundario { background: transparent; color: var(--bd-ink); border: 1px solid var(--bd-line); }
+    .rd-voz select { border: 1px solid var(--bd-line); border-radius: 8px; padding: 6px 8px; background: var(--bd-card); color: var(--bd-ink); font-family: Inter, sans-serif; }
+
+    /* Párrafos: el que se está leyendo en voz alta se ilumina */
+    .rd-parrafo { position: relative; border-radius: 8px; transition: background .4s ease; margin: 0 -10px; padding: 2px 10px; }
+    .rd-parrafo.leyendo { background: rgba(198,134,46,.16); }
+    .rd-cita-btn {
+      position: absolute; right: -34px; top: 4px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--bd-line);
+      background: var(--bd-card); color: var(--bd-accent); cursor: pointer; opacity: 0; transition: opacity .2s; font-size: 15px; line-height: 1;
+    }
+    .rd-parrafo:hover .rd-cita-btn, .rd-cita-btn:focus { opacity: 1; }
+    @media (max-width: 760px) { .rd-cita-btn { right: 2px; top: -10px; opacity: .8; } }
+
+    /* Animación al pasar de página */
+    .rd-girar { animation: rd-girar .55s ease; transform-origin: left center; }
+    @keyframes rd-girar { from { opacity: 0; transform: perspective(900px) rotateY(-14deg) translateX(30px); } to { opacity: 1; transform: none; } }
+
+    /* Modo sepia: como papel antiguo */
+    body.rd-sepia { --bd-page: #F4ECD8; --bd-ink: #4A3B28; --bd-card: #FBF5E6; --bd-line: #DCCDA8; }
+    body.rd-sepia .rd-page-area { background: #F4ECD8; }
+
+    /* Modo enfoque: solo el texto */
+    body.rd-enfoque .rd-similares, body.rd-enfoque .rd-autor, body.rd-enfoque .am-player, body.rd-enfoque .bd-tema-boton { display: none; }
+    body.rd-enfoque .rd-page-area { padding-top: 70px; padding-bottom: 70px; }
+
+    /* Tarjeta del autor */
+    .rd-autor {
+      max-width: 660px; margin: 8px auto 32px; padding: 22px; border-radius: 14px; background: var(--bd-card);
+      display: flex; gap: 18px; align-items: flex-start; box-shadow: 0 8px 30px rgba(29,42,56,.08);
+    }
+    .rd-autor-inicial {
+      flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
+      color: #fff; font-family: Lora, serif; font-size: 26px; font-weight: 600;
+    }
+    .rd-autor h4 { font-family: Lora, serif; margin: 0 0 4px; color: var(--bd-ink); font-size: 17px; }
+    .rd-autor .anios { font-size: 12.5px; color: var(--bd-muted); margin: 0 0 8px; }
+    .rd-autor p { font-size: 14px; line-height: 1.6; color: var(--bd-ink); margin: 0 0 8px; }
+    .rd-autor a { color: var(--bd-link); font-weight: 600; font-size: 13.5px; }
+
+    /* Aviso al terminar */
+    .rd-fin { display: none; text-align: center; padding: 26px 18px; margin-top: 10px; border-radius: 14px; background: linear-gradient(135deg, rgba(198,134,46,.15), rgba(42,92,138,.12)); }
+    .rd-fin.visible { display: block; animation: am-subir .5s ease; }
+    .rd-fin h4 { font-family: Lora, serif; font-size: 21px; margin: 0 0 6px; color: var(--bd-ink); }
+    .rd-fin p { margin: 0 0 14px; color: var(--bd-muted); font-size: 14px; }
+  </style>
 </head>
 <body>
   <?!= include('TemaOscuro'); ?>
+  <?!= include('Ambiente'); ?>
 
   <div class="rd-bar">
     <a class="rd-back" href="<?= baseUrl ?>?page=inicio">‹ Volver</a>
@@ -22,7 +84,10 @@
       <span class="rd-author"><?= libro.autor ?> · <?= textoEstrellas(libro.valoracion) ?></span>
     </div>
     <div class="rd-tools">
+      <span class="rd-tiempo" id="tiempo-hoy" title="Minutos que has leído hoy">⏱ 0 min hoy</span>
       <button class="rd-a" id="btn-favorito" type="button" data-id="<?= libro.id ?>" title="Guardar en favoritos" onclick="alternarFavorito(this, event)">♡</button>
+      <button class="rd-a" id="btn-sepia" type="button" title="Modo papel (sepia)">📜</button>
+      <button class="rd-a" id="btn-enfoque" type="button" title="Modo enfoque">🎯</button>
       <button class="rd-a" id="btn-menos" type="button" title="Reducir letra">A−</button>
       <button class="rd-a" id="btn-mas" type="button" title="Aumentar letra">A+</button>
     </div>
@@ -31,11 +96,28 @@
   <!-- Barra de progreso: se llena según en qué página vas (la pinta render() en el script). -->
   <div class="rd-progreso-barra"><div class="rd-progreso-relleno" id="progreso-relleno"></div></div>
 
+  <!-- La voz lectora: usa la voz en español que tenga el computador o el celular. -->
+  <div class="rd-voz" id="barra-voz">
+    <button type="button" id="btn-escuchar">🎧 Escuchar</button>
+    <button type="button" class="secundario" id="btn-detener" style="display:none">⏹ Detener</button>
+    <label for="velocidad">Velocidad</label>
+    <select id="velocidad">
+      <option value="0.8">Lenta</option>
+      <option value="1" selected>Normal</option>
+      <option value="1.2">Rápida</option>
+    </select>
+  </div>
+
   <!-- Estos dos bloques (título y párrafos) los llena JavaScript con render() -->
   <div class="rd-page-area">
     <div class="rd-column" id="columna">
       <h4 class="rd-chapter" id="titulo-capitulo"></h4>
       <div id="parrafos"></div>
+      <div class="rd-fin" id="aviso-fin">
+        <h4>🎉 ¡Terminaste «<?= libro.titulo ?>»!</h4>
+        <p>Ya quedó en tus estadísticas. ¿Qué tal otro libro?</p>
+        <a class="bd-btn" href="<?= baseUrl ?>?page=perfil">Ver mi progreso</a>
+      </div>
     </div>
   </div>
 
@@ -45,6 +127,19 @@
     <button class="rd-nav-btn" id="btn-siguiente" type="button">Siguiente ›</button>
   </div>
 
+  <? if (autorLibro) { ?>
+    <div class="rd-autor am-revelar">
+      <span class="rd-autor-inicial" style="background: linear-gradient(135deg, <?= autorLibro.colorA ?>, <?= autorLibro.colorB ?>);"><?= autorLibro.nombre.charAt(0) ?></span>
+      <div>
+        <h4>Sobre <?= autorLibro.nombre ?></h4>
+        <p class="anios"><?= autorLibro.pais ?> · <?= autorLibro.anios ?></p>
+        <p><?= autorLibro.bio ?></p>
+        <p>💡 <?= autorLibro.dato ?></p>
+        <a href="<?= baseUrl ?>?page=autores&autor=<?= encodeURIComponent(autorLibro.nombre) ?>">Conocer más autores ›</a>
+      </div>
+    </div>
+  <? } ?>
+
   <!--
     "Libros similares": otros libros del mismo autor. Si "similares" llega
     vacío (el autor no tiene más libros en el catálogo), esta sección
@@ -52,10 +147,10 @@
   -->
   <? if (similares.length > 0) { ?>
     <div class="rd-similares">
-      <h4>Libros similares</h4>
+      <h4>Más de <?= libro.autor ?></h4>
       <div class="bd-grid cols-3">
         <? for (var i = 0; i < similares.length; i++) { ?>
-          <a class="bd-card" href="<?= baseUrl ?>?page=lector&id=<?= similares[i].id ?>">
+          <a class="bd-card am-revelar" href="<?= baseUrl ?>?page=lector&id=<?= similares[i].id ?>">
             <div class="bd-cover" style="background: linear-gradient(135deg, <?= similares[i].colorA ?>, <?= similares[i].colorB ?>);">
               <span class="bd-cover-inicial"><?= similares[i].titulo.charAt(0) ?></span>
               <button class="bd-fav-btn" type="button" data-id="<?= similares[i].id ?>" title="Guardar en favoritos" onclick="alternarFavorito(this, event)">♡</button>
@@ -70,70 +165,222 @@
   <? } ?>
 
   <script>
-    // La línea de abajo convierte el arreglo de páginas que mandó Code.gs
-    // (que allá es un objeto de Apps Script) en texto JSON, y aquí, del
-    // lado del navegador, JavaScript lo vuelve a convertir en un arreglo
-    // normal. Es la forma de "pasarle" datos del servidor al JavaScript
-    // que corre en la pantalla de la persona.
-    // Importante: no se puede escribir esa etiqueta de plantilla dentro de
-    // un comentario en este archivo, porque Apps Script la ejecutaría igual.
+    // Datos que mandó Code.gs, convertidos a JSON para usarlos aquí.
+    // (No se puede escribir esa etiqueta de plantilla dentro de un
+    // comentario en este archivo, porque Apps Script la ejecutaría igual.)
     var paginas = <?!= JSON.stringify(paginas) ?>;
+    var libroActual = <?!= JSON.stringify({ id: libro.id, titulo: libro.titulo, autor: libro.autor }) ?>;
 
-    var indice = 0;        // en qué página vamos (0 = la primera)
+    // Si ya habías empezado este libro, se abre donde ibas.
+    var registroLibro = BDLectura.datos().libros[libroActual.id];
+    var indice = registroLibro && !registroLibro.terminado ? Math.min(registroLibro.ultimaPagina || 0, paginas.length - 1) : 0;
     var tamanoLetra = 16;  // tamaño de letra actual, en píxeles
+    var primeraVez = true;
 
-    // Vuelve a dibujar la página actual: el título del capítulo, sus
-    // párrafos, el contador "PÁGINA X DE Y", la barra de progreso, y si
-    // los botones deben estar apagados (cuando ya no hay "antes" o "después").
+    // Vuelve a dibujar la página actual: el capítulo, sus párrafos (cada
+    // uno con su botón para guardar la cita), el contador, la barra de
+    // progreso y los botones de anterior/siguiente.
     function render() {
       var pagina = paginas[indice];
+      var columna = document.getElementById('columna');
 
       document.getElementById('titulo-capitulo').textContent = pagina.capitulo;
 
-      // Primero borramos los párrafos anteriores, luego agregamos los nuevos.
       var contenedor = document.getElementById('parrafos');
       contenedor.innerHTML = '';
-      pagina.parrafos.forEach(function (texto) {
+      pagina.parrafos.forEach(function (texto, i) {
+        var envoltura = document.createElement('div');
+        envoltura.className = 'rd-parrafo';
+        envoltura.id = 'parrafo-' + i;
         var p = document.createElement('p');
         p.className = 'rd-p';
         p.textContent = texto;
-        contenedor.appendChild(p);
+        var boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'rd-cita-btn';
+        boton.title = 'Guardar esta cita';
+        boton.textContent = '❝';
+        boton.addEventListener('click', function () {
+          var nueva = BDLectura.guardarCita(texto, libroActual.id, libroActual.titulo);
+          BDAmbiente.toast(nueva ? '❝ Cita guardada en tu perfil' : 'Esa cita ya estaba guardada');
+        });
+        envoltura.appendChild(p);
+        envoltura.appendChild(boton);
+        contenedor.appendChild(envoltura);
       });
 
       document.getElementById('progreso').textContent = 'PÁGINA ' + (indice + 1) + ' DE ' + paginas.length;
-
-      // La barra se llena en proporción a en qué página vas: si son 4
-      // páginas y vas en la 2 (índice 1), queda en (1+1)/4 = 50%.
-      var porcentaje = ((indice + 1) / paginas.length) * 100;
-      document.getElementById('progreso-relleno').style.width = porcentaje + '%';
-
-      // "Anterior" se apaga en la primera página; "Siguiente" se apaga en la última.
+      document.getElementById('progreso-relleno').style.width = ((indice + 1) / paginas.length) * 100 + '%';
       document.getElementById('btn-anterior').disabled = indice === 0;
       document.getElementById('btn-siguiente').disabled = indice === paginas.length - 1;
+
+      // Animación de "pasar la hoja" (menos la primera vez que carga).
+      if (!primeraVez) {
+        columna.classList.remove('rd-girar');
+        void columna.offsetWidth; // reinicia la animación
+        columna.classList.add('rd-girar');
+      }
+      primeraVez = false;
+
+      // Guarda el progreso; si con esta página se terminó el libro, ¡fiesta!
+      var esUltima = indice === paginas.length - 1;
+      var acabaDeTerminar = BDLectura.marcarPagina(libroActual.id, indice, paginas.length, libroActual.autor);
+      document.getElementById('aviso-fin').classList.toggle('visible', esUltima);
+      if (acabaDeTerminar) {
+        BDAmbiente.confeti(160);
+        BDAmbiente.toast('🎉 ¡Terminaste «' + libroActual.titulo + '»!');
+      }
     }
 
-    // Cada botón, al hacer clic, mueve el índice una posición y vuelve a dibujar.
-    document.getElementById('btn-anterior').addEventListener('click', function () {
-      if (indice > 0) { indice--; render(); }
-    });
-    document.getElementById('btn-siguiente').addEventListener('click', function () {
-      if (indice < paginas.length - 1) { indice++; render(); }
+    function irA(nuevoIndice) {
+      if (nuevoIndice < 0 || nuevoIndice >= paginas.length) { return; }
+      var estabaLeyendo = vozActiva;
+      detenerVoz();
+      indice = nuevoIndice;
+      render();
+      if (estabaLeyendo) { leerDesde(0); }
+    }
+
+    document.getElementById('btn-anterior').addEventListener('click', function () { irA(indice - 1); });
+    document.getElementById('btn-siguiente').addEventListener('click', function () { irA(indice + 1); });
+    document.addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') { return; }
+      if (e.key === 'ArrowRight') { irA(indice + 1); }
+      if (e.key === 'ArrowLeft') { irA(indice - 1); }
     });
 
-    // A− y A+ cambian el tamaño de letra de toda la columna de texto
-    // (el capítulo y los párrafos usan tamaños relativos a ella, así que
-    // los dos se agrandan o achican juntos). No baja de 12px ni sube de 24px.
     document.getElementById('btn-menos').addEventListener('click', function () {
       tamanoLetra = Math.max(12, tamanoLetra - 2);
       document.getElementById('columna').style.fontSize = tamanoLetra + 'px';
     });
     document.getElementById('btn-mas').addEventListener('click', function () {
-      tamanoLetra = Math.min(24, tamanoLetra + 2);
+      tamanoLetra = Math.min(26, tamanoLetra + 2);
       document.getElementById('columna').style.fontSize = tamanoLetra + 'px';
     });
 
-    // Dibuja la primera página apenas se carga la pantalla.
+    // Modo sepia y modo enfoque (se recuerda el sepia para la próxima vez).
+    function alternarModo(clase, boton, llave) {
+      var activo = document.body.classList.toggle(clase);
+      boton.classList.toggle('activo', activo);
+      if (llave) { try { localStorage.setItem(llave, activo ? '1' : '0'); } catch (e) { /* nada */ } }
+    }
+    var botonSepia = document.getElementById('btn-sepia');
+    botonSepia.addEventListener('click', function () { alternarModo('rd-sepia', botonSepia, 'bd_sepia'); });
+    try { if (localStorage.getItem('bd_sepia') === '1') { alternarModo('rd-sepia', botonSepia); } } catch (e) { /* nada */ }
+    var botonEnfoque = document.getElementById('btn-enfoque');
+    botonEnfoque.addEventListener('click', function () {
+      alternarModo('rd-enfoque', botonEnfoque);
+      BDAmbiente.toast(document.body.classList.contains('rd-enfoque') ? '🎯 Modo enfoque: solo tú y el libro' : 'Modo enfoque desactivado');
+    });
+
+    // -----------------------------------------------------------------
+    // Voz lectora (Web Speech API, la trae el navegador)
+    // -----------------------------------------------------------------
+    var vozActiva = false;
+    var sesionVoz = 0; // evita que una lectura cancelada siga avanzando
+    var hayVoz = 'speechSynthesis' in window;
+
+    function vozEnEspanol() {
+      var voces = speechSynthesis.getVoices();
+      var preferidas = ['es-CO', 'es-MX', 'es-US', 'es-419', 'es-ES'];
+      for (var i = 0; i < preferidas.length; i++) {
+        var v = voces.filter(function (voz) { return voz.lang.replace('_', '-') === preferidas[i]; })[0];
+        if (v) { return v; }
+      }
+      return voces.filter(function (voz) { return voz.lang.toLowerCase().indexOf('es') === 0; })[0] || null;
+    }
+
+    function marcarParrafo(i) {
+      document.querySelectorAll('.rd-parrafo').forEach(function (p) { p.classList.remove('leyendo'); });
+      var actual = document.getElementById('parrafo-' + i);
+      if (actual) {
+        actual.classList.add('leyendo');
+        actual.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function leerDesde(i) {
+      if (!hayVoz) { return; }
+      var sesion = ++sesionVoz;
+      vozActiva = true;
+      actualizarBotonesVoz();
+      BDAmbiente.atenuar(true);
+      BDLectura.marcar('voz');
+
+      var parrafos = paginas[indice].parrafos;
+      if (i >= parrafos.length) {
+        // Se acabó la página: pasa sola a la siguiente, o termina.
+        if (indice < paginas.length - 1) {
+          setTimeout(function () {
+            if (sesion !== sesionVoz) { return; }
+            indice++; render(); leerDesde(0);
+          }, 700);
+        } else {
+          detenerVoz();
+        }
+        return;
+      }
+      marcarParrafo(i);
+      var frase = new SpeechSynthesisUtterance(parrafos[i]);
+      frase.lang = 'es-CO';
+      var voz = vozEnEspanol();
+      if (voz) { frase.voice = voz; frase.lang = voz.lang; }
+      frase.rate = parseFloat(document.getElementById('velocidad').value);
+      frase.onend = function () { if (sesion === sesionVoz) { leerDesde(i + 1); } };
+      speechSynthesis.speak(frase);
+    }
+
+    function detenerVoz() {
+      sesionVoz++;
+      vozActiva = false;
+      if (hayVoz) { speechSynthesis.cancel(); }
+      document.querySelectorAll('.rd-parrafo').forEach(function (p) { p.classList.remove('leyendo'); });
+      BDAmbiente.atenuar(false);
+      actualizarBotonesVoz();
+    }
+
+    function actualizarBotonesVoz() {
+      var escuchar = document.getElementById('btn-escuchar');
+      var enPausa = hayVoz && speechSynthesis.paused;
+      escuchar.textContent = !vozActiva ? '🎧 Escuchar' : (enPausa ? '▶ Continuar' : '⏸ Pausar');
+      document.getElementById('btn-detener').style.display = vozActiva ? 'inline-block' : 'none';
+    }
+
+    if (!hayVoz) {
+      document.getElementById('barra-voz').innerHTML = '<span>Tu navegador no puede leer en voz alta. Prueba con Chrome o Edge.</span>';
+    } else {
+      speechSynthesis.getVoices(); // algunos navegadores cargan las voces tarde
+      document.getElementById('btn-escuchar').addEventListener('click', function () {
+        if (!vozActiva) { leerDesde(0); return; }
+        if (speechSynthesis.paused) { speechSynthesis.resume(); } else { speechSynthesis.pause(); }
+        setTimeout(actualizarBotonesVoz, 50);
+      });
+      document.getElementById('btn-detener').addEventListener('click', detenerVoz);
+      window.addEventListener('beforeunload', function () { speechSynthesis.cancel(); });
+    }
+
+    // -----------------------------------------------------------------
+    // Tiempo de lectura: cada 5 segundos, si la pestaña está visible y la
+    // persona se movió hace poco (o está escuchando), suma 5 segundos.
+    // -----------------------------------------------------------------
+    var ultimaActividad = Date.now();
+    ['scroll', 'mousemove', 'keydown', 'pointerdown', 'touchstart'].forEach(function (evento) {
+      window.addEventListener(evento, function () { ultimaActividad = Date.now(); }, { passive: true });
+    });
+    function pintarTiempo() {
+      document.getElementById('tiempo-hoy').textContent = '⏱ ' + BDLectura.resumen().minutosHoy + ' min hoy';
+    }
+    setInterval(function () {
+      var activa = Date.now() - ultimaActividad < 90000 || (vozActiva && !speechSynthesis.paused);
+      if (document.visibilityState === 'visible' && activa) {
+        BDLectura.sumarTiempo(libroActual.id, 5);
+        pintarTiempo();
+      }
+    }, 5000);
+
     render();
+    pintarTiempo();
+    if (indice > 0) { BDAmbiente.toast('📖 Seguimos donde ibas: página ' + (indice + 1)); }
   </script>
 
   <?!= include('Favoritos'); ?>

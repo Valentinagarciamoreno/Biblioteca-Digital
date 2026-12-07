@@ -379,4 +379,17 @@
     --bd-line: #333b44;
     --bd-link: #7fb2e0;
   }
+
+  /* Menú del encabezado (Autores, Mi lectura). Queda a la derecha, y el
+     botón o avatar que viene después se pega a él. */
+  .bd-nav { margin-left: auto; display: flex; gap: 18px; align-items: center; }
+  .bd-nav a { color: rgba(255,255,255,.85); font-size: 14px; font-weight: 500; transition: color .2s; white-space: nowrap; }
+  .bd-nav a:hover { color: #E0A85A; }
+  .bd-header .bd-nav + .bd-btn, .bd-header .bd-nav + .bd-avatar-btn { margin-left: 0; }
+  @media (max-width: 700px) { .bd-nav { gap: 12px; } .bd-nav a { font-size: 13px; } }
+
+  /* Espacio para que el botón de tema (arriba a la derecha) no tape el
+     encabezado, y el de música (abajo a la izquierda) no tape el pie. */
+  .bd-header { padding-right: 66px; }
+  .bd-footer { padding-left: 86px; }
 </style>

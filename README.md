@@ -8,7 +8,17 @@ Es el proyecto de certificación del Tecnólogo en Análisis y Desarrollo de Sof
 ## Estado
 
 El catálogo tiene 10 libros de ejemplo. El inicio de sesión valida el formato de los datos, pero
-todavía no comprueba cuentas reales, y los favoritos se guardan solo en el navegador.
+todavía no comprueba cuentas reales. Los favoritos, las estadísticas de lectura y las citas se
+guardan solo en el navegador.
+
+Funciones de la versión 5:
+
+- Música suave para leer, compuesta en tiempo real por el navegador (Web Audio API), y sonido de lluvia.
+- Lectura en voz alta del libro, resaltando el párrafo que se está leyendo (Web Speech API).
+- "Mi lectura": minutos, páginas, libros terminados, racha de días, meta diaria, gráfica de la semana y logros.
+- Recomendaciones según el estado de ánimo, botón "Sorpréndeme" y "Continúa leyendo".
+- Pantalla de autores con biografía y dato curioso, que también se puede escuchar.
+- Citas guardadas, modo sepia, modo enfoque, animaciones y celebración al terminar un libro.
 
 ## Tecnologías
 

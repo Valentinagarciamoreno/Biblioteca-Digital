@@ -1,8 +1,9 @@
 <!--
   Inicio.html — pantalla de bienvenida.
-  Muestra el encabezado con el buscador, un filtro por autor, la
-  cuadrícula de libros de ejemplo (cada portada lleva al Lector de ese
-  libro, y tiene su corazón de favorito), y el pie de página.
+  Arriba, una portada animada con saludo, la "frase del día" (sale de los
+  libros del catálogo y se escribe sola), y los botones "Sorpréndeme" y
+  "Continúa leyendo". Luego "¿Cómo te sientes hoy?" (recomienda libros
+  según el ánimo), la cuadrícula de libros y los autores.
   No necesita haber iniciado sesión para verla.
 -->
 <!DOCTYPE html>
@@ -11,13 +12,118 @@
   <base target="_top">
   <!-- Trae los colores y estilos compartidos de Stylesheet.html -->
   <?!= include('Stylesheet'); ?>
+  <style>
+    /* ---------- Portada animada ---------- */
+    .in-hero {
+      position: relative; overflow: hidden; border-radius: 20px; padding: 44px 40px; margin-bottom: 36px; color: #fff;
+      background: linear-gradient(120deg, #243B53, #3E5C76 45%, #8A5A2B);
+      background-size: 200% 200%; animation: in-degradado 14s ease infinite;
+    }
+    @keyframes in-degradado { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+    .in-hero h2 { font-family: Lora, serif; font-size: 34px; margin: 0 0 6px; position: relative; }
+    .in-hero .in-sub { margin: 0 0 22px; color: rgba(255,255,255,.8); font-size: 15px; position: relative; }
+    .in-frase {
+      position: relative; max-width: 640px; min-height: 84px; font-family: Lora, serif; font-style: italic; font-size: 18px; line-height: 1.6;
+      border-left: 3px solid #E0A85A; padding-left: 16px; margin: 0 0 6px;
+    }
+    .in-frase .cursor { display: inline-block; width: 2px; height: 1.1em; background: #E0A85A; vertical-align: -3px; animation: in-parpadeo 1s steps(1) infinite; }
+    @keyframes in-parpadeo { 50% { opacity: 0; } }
+    .in-frase-libro { position: relative; font-size: 13px; color: rgba(255,255,255,.75); padding-left: 19px; margin: 0 0 24px; min-height: 18px; }
+    .in-botones { position: relative; display: flex; gap: 12px; flex-wrap: wrap; }
+    .in-botones .bd-outline-btn { color: #fff; border-color: rgba(255,255,255,.5); }
+    .in-botones .bd-outline-btn:hover { background: rgba(255,255,255,.12); }
+
+    /* Letras que flotan en el fondo de la portada */
+    .in-letra { position: absolute; bottom: -40px; font-family: Lora, serif; color: rgba(255,255,255,.12); animation: in-flotar linear infinite; pointer-events: none; }
+    @keyframes in-flotar { from { transform: translateY(0) rotate(0); opacity: 0; } 10% { opacity: 1; } to { transform: translateY(-420px) rotate(40deg); opacity: 0; } }
+
+    /* ---------- Continúa leyendo ---------- */
+    .in-continuar {
+      display: none; align-items: center; gap: 18px; background: var(--bd-card); border-radius: 14px; padding: 16px 18px; margin: -12px 0 36px;
+      box-shadow: 0 8px 26px rgba(29,42,56,.08); color: var(--bd-ink);
+    }
+    .in-continuar.visible { display: flex; }
+    .in-mini { width: 46px; height: 64px; border-radius: 4px; flex: none; box-shadow: 0 4px 10px rgba(0,0,0,.2); }
+    .in-continuar b { font-family: Lora, serif; font-size: 16px; display: block; }
+    .in-continuar small { color: var(--bd-muted); }
+    .in-barra { height: 6px; border-radius: 3px; background: var(--bd-line); margin-top: 8px; width: 220px; max-width: 100%; overflow: hidden; }
+    .in-barra i { display: block; height: 100%; background: var(--bd-accent); border-radius: 3px; }
+    .in-continuar .bd-btn { margin-left: auto; }
+
+    /* ---------- ¿Cómo te sientes hoy? ---------- */
+    .in-animos { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .in-animo {
+      border: 1px solid var(--bd-line); background: var(--bd-card); color: var(--bd-ink); border-radius: 999px; padding: 10px 16px;
+      font-size: 14px; cursor: pointer; font-family: Inter, sans-serif; transition: transform .15s, background .2s, color .2s;
+    }
+    .in-animo:hover { transform: translateY(-2px) scale(1.03); }
+    .in-animo.activo { background: var(--bd-accent); border-color: var(--bd-accent); color: #fff; }
+    .in-sugerencias { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-bottom: 40px; }
+    .in-sugerencia {
+      display: flex; gap: 14px; background: var(--bd-card); border-radius: 12px; padding: 14px; color: var(--bd-ink);
+      box-shadow: 0 6px 20px rgba(29,42,56,.07); animation: am-subir .45s ease both;
+    }
+    .in-sugerencia b { font-family: Lora, serif; display: block; margin-bottom: 4px; }
+    .in-sugerencia p { font-size: 13px; line-height: 1.5; color: var(--bd-muted); margin: 0; }
+
+    /* ---------- Autores ---------- */
+    .in-autores { display: flex; gap: 18px; overflow-x: auto; padding: 6px 2px 14px; margin-bottom: 8px; }
+    .in-autor { flex: none; width: 110px; text-align: center; color: var(--bd-ink); font-size: 13px; }
+    .in-autor span {
+      display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 8px; border-radius: 50%;
+      color: #fff; font-family: Lora, serif; font-size: 30px; transition: transform .25s;
+    }
+    .in-autor:hover span { transform: scale(1.1) rotate(-5deg); }
+    .bd-sinopsis { font-size: 12.5px; color: var(--bd-muted); line-height: 1.45; margin: 6px 0 0; }
+    .in-seccion { margin-top: 44px; }
+
+    @media (max-width: 600px) {
+      .in-hero { padding: 30px 22px; }
+      .in-hero h2 { font-size: 26px; }
+      .in-continuar { flex-wrap: wrap; }
+      .in-continuar .bd-btn { margin-left: 0; }
+    }
+  </style>
 </head>
 <body>
   <?!= include('TemaOscuro'); ?>
+  <?!= include('Ambiente'); ?>
   <?!= include('HeaderGuest', {baseUrl: baseUrl, consulta: ''}); ?>
 
   <main class="bd-body">
-    <h3 class="bd-h">Explorar libros</h3>
+    <section class="in-hero" id="hero">
+      <h2 id="saludo">Hola, lectora</h2>
+      <p class="in-sub">Ponte cómoda, sube la música 🎵 y elige tu próxima historia.</p>
+      <p class="in-frase"><span id="frase"></span><span class="cursor"></span></p>
+      <p class="in-frase-libro" id="frase-libro"></p>
+      <div class="in-botones">
+        <button class="bd-btn" type="button" id="btn-sorpresa">🎲 Sorpréndeme</button>
+        <a class="bd-outline-btn" href="<?= baseUrl ?>?page=autores">✍️ Conoce a los autores</a>
+        <a class="bd-outline-btn" href="<?= baseUrl ?>?page=perfil">📊 Mi lectura</a>
+      </div>
+    </section>
+
+    <a class="in-continuar" id="continuar" href="#">
+      <span class="in-mini" id="continuar-portada"></span>
+      <div>
+        <small>Continúa leyendo</small>
+        <b id="continuar-titulo"></b>
+        <small id="continuar-detalle"></small>
+        <div class="in-barra"><i id="continuar-barra"></i></div>
+      </div>
+      <span class="bd-btn">Seguir ›</span>
+    </a>
+
+    <h3 class="bd-h am-revelar">¿Cómo te sientes hoy?</h3>
+    <p class="bd-sub am-revelar">Elige tu ánimo y te recomendamos qué leer.</p>
+    <div class="in-animos am-revelar">
+      <? for (var a = 0; a < animos.length; a++) { ?>
+        <button class="in-animo" type="button" data-animo="<?= animos[a].clave ?>"><?= animos[a].emoji ?> <?= animos[a].nombre ?></button>
+      <? } ?>
+    </div>
+    <div class="in-sugerencias" id="sugerencias"></div>
+
+    <h3 class="bd-h in-seccion am-revelar">Explorar libros</h3>
 
     <!-- Menú para filtrar por autor (sin tocar el buscador de arriba). -->
     <?!= include('FiltroAutor', {baseUrl: baseUrl, autores: autores, autorActual: '', consultaActual: ''}); ?>
@@ -29,15 +135,7 @@
         libro que llegó en la variable "libros" (la puso Code.gs).
       -->
       <? for (var i = 0; i < libros.length; i++) { ?>
-        <a class="bd-card" href="<?= baseUrl ?>?page=lector&id=<?= libros[i].id ?>">
-          <!--
-            La portada no es una imagen: es un degradado de dos colores
-            propios del libro (libro.colorA/colorB, definidos en Code.gs)
-            con la inicial del título encima. El resto del efecto (el
-            "lomo" oscuro y el brillo diagonal) ya está en Stylesheet.html.
-            El botón de corazón es de Favoritos.html: guarda el id del
-            libro en el navegador de quien entra, sin necesitar cuenta.
-          -->
+        <a class="bd-card am-revelar" href="<?= baseUrl ?>?page=lector&id=<?= libros[i].id ?>">
           <div class="bd-cover" style="background: linear-gradient(135deg, <?= libros[i].colorA ?>, <?= libros[i].colorB ?>);">
             <span class="bd-cover-inicial"><?= libros[i].titulo.charAt(0) ?></span>
             <button class="bd-fav-btn" type="button" data-id="<?= libros[i].id ?>" title="Guardar en favoritos" onclick="alternarFavorito(this, event)">♡</button>
@@ -45,6 +143,18 @@
           <p class="bd-title"><?= libros[i].titulo ?></p>
           <p class="bd-author"><?= libros[i].autor ?></p>
           <p class="bd-rating"><?= textoEstrellas(libros[i].valoracion) ?></p>
+          <p class="bd-sinopsis"><?= libros[i].sinopsis ?></p>
+        </a>
+      <? } ?>
+    </div>
+
+    <h3 class="bd-h in-seccion am-revelar">Conoce a los autores</h3>
+    <p class="bd-sub am-revelar">Las mentes detrás de cada historia.</p>
+    <div class="in-autores am-revelar">
+      <? for (var k = 0; k < autoresInfo.length; k++) { ?>
+        <a class="in-autor" href="<?= baseUrl ?>?page=autores&autor=<?= encodeURIComponent(autoresInfo[k].nombre) ?>">
+          <span style="background: linear-gradient(135deg, <?= autoresInfo[k].colorA ?>, <?= autoresInfo[k].colorB ?>);"><?= autoresInfo[k].nombre.charAt(0) ?></span>
+          <?= autoresInfo[k].nombre ?>
         </a>
       <? } ?>
     </div>
@@ -52,5 +162,111 @@
 
   <?!= include('Footer'); ?>
   <?!= include('Favoritos'); ?>
+
+  <script>
+    var catalogo = <?!= JSON.stringify(librosResumen) ?>;
+    var baseUrlInicio = '<?= baseUrl ?>';
+
+    function escapar(texto) {
+      var div = document.createElement('div');
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+
+    // Saludo según la hora del día.
+    (function () {
+      var hora = new Date().getHours();
+      var saludo = hora < 12 ? 'Buenos días' : (hora < 19 ? 'Buenas tardes' : 'Buenas noches');
+      var emoji = hora < 12 ? '☀️' : (hora < 19 ? '🌤️' : '🌙');
+      document.getElementById('saludo').textContent = saludo + ', lectora ' + emoji;
+    })();
+
+    // Frase del día: se escribe letra por letra y cambia cada cierto tiempo.
+    (function () {
+      var orden = catalogo.slice().sort(function () { return Math.random() - 0.5; });
+      var n = 0;
+      var destino = document.getElementById('frase');
+      var origen = document.getElementById('frase-libro');
+      function escribir() {
+        var libro = orden[n % orden.length];
+        var texto = '«' + libro.frase + '»';
+        var i = 0;
+        origen.textContent = '';
+        var t = setInterval(function () {
+          destino.textContent = texto.slice(0, ++i);
+          if (i >= texto.length) {
+            clearInterval(t);
+            origen.textContent = '— ' + libro.titulo + ', ' + libro.autor;
+            n++;
+            setTimeout(escribir, 7000);
+          }
+        }, 28);
+      }
+      escribir();
+    })();
+
+    // Letras flotando en la portada.
+    (function () {
+      var hero = document.getElementById('hero');
+      var letras = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ¿?¡!';
+      for (var i = 0; i < 16; i++) {
+        var s = document.createElement('span');
+        s.className = 'in-letra';
+        s.textContent = letras.charAt(Math.floor(Math.random() * letras.length));
+        s.style.left = Math.random() * 100 + '%';
+        s.style.fontSize = 18 + Math.random() * 40 + 'px';
+        s.style.animationDuration = 9 + Math.random() * 10 + 's';
+        s.style.animationDelay = -Math.random() * 15 + 's';
+        hero.appendChild(s);
+      }
+    })();
+
+    // Sorpréndeme: abre un libro al azar (prefiere los que no has terminado).
+    document.getElementById('btn-sorpresa').addEventListener('click', function () {
+      var datos = BDLectura.datos();
+      var opciones = catalogo.filter(function (l) { return !(datos.libros[l.id] && datos.libros[l.id].terminado); });
+      if (opciones.length === 0) { opciones = catalogo; }
+      var elegido = opciones[Math.floor(Math.random() * opciones.length)];
+      BDAmbiente.toast('🎲 Hoy te toca: ' + elegido.titulo);
+      BDAmbiente.confeti(60);
+      setTimeout(function () { window.top.location.href = baseUrlInicio + '?page=lector&id=' + elegido.id; }, 1300);
+    });
+
+    // Continúa leyendo: el último libro abierto que no se ha terminado.
+    (function () {
+      var datos = BDLectura.datos();
+      var ids = Object.keys(datos.libros).filter(function (id) {
+        var l = datos.libros[id];
+        return !l.terminado && l.paginas.length > 0;
+      }).sort(function (a, b) { return (datos.libros[b].ultimaVez || '').localeCompare(datos.libros[a].ultimaVez || ''); });
+      if (ids.length === 0) { return; }
+      var registro = datos.libros[ids[0]];
+      var libro = catalogo.filter(function (l) { return String(l.id) === ids[0]; })[0];
+      if (!libro) { return; }
+      var porcentaje = Math.round(registro.paginas.length / libro.totalPaginas * 100);
+      var tarjeta = document.getElementById('continuar');
+      tarjeta.href = baseUrlInicio + '?page=lector&id=' + libro.id;
+      document.getElementById('continuar-portada').style.background = 'linear-gradient(135deg,' + libro.colorA + ',' + libro.colorB + ')';
+      document.getElementById('continuar-titulo').textContent = libro.titulo;
+      document.getElementById('continuar-detalle').textContent = libro.autor + ' · ' + porcentaje + '% leído';
+      document.getElementById('continuar-barra').style.width = porcentaje + '%';
+      tarjeta.classList.add('visible');
+    })();
+
+    // ¿Cómo te sientes hoy?
+    document.querySelectorAll('.in-animo').forEach(function (boton) {
+      boton.addEventListener('click', function () {
+        document.querySelectorAll('.in-animo').forEach(function (b) { b.classList.remove('activo'); });
+        boton.classList.add('activo');
+        var animo = boton.getAttribute('data-animo');
+        var libros = catalogo.filter(function (l) { return l.animos.indexOf(animo) !== -1; });
+        document.getElementById('sugerencias').innerHTML = libros.map(function (l, i) {
+          return '<a class="in-sugerencia" style="animation-delay:' + (i * 0.08) + 's" href="' + baseUrlInicio + '?page=lector&id=' + l.id + '">' +
+            '<span class="in-mini" style="background:linear-gradient(135deg,' + l.colorA + ',' + l.colorB + ')"></span>' +
+            '<div><b>' + escapar(l.titulo) + '</b><p>' + escapar(l.sinopsis) + '</p></div></a>';
+        }).join('');
+      });
+    });
+  </script>
 </body>
 </html>

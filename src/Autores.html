@@ -1,0 +1,119 @@
+<!--
+  Autores.html — una tarjeta por cada autor del catálogo, con su
+  biografía, un dato curioso y sus libros. "autoresInfo" viene de
+  Code.gs (AUTORES_INFO). Si la URL trae ?autor=Nombre, la página salta a
+  ese autor y lo resalta. Cada tarjeta tiene un botón para escuchar la
+  biografía en voz alta.
+-->
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+  <style>
+    .au-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px; }
+    .au-card {
+      position: relative; background: var(--bd-card); border-radius: 16px; overflow: hidden; color: var(--bd-ink);
+      box-shadow: 0 10px 30px rgba(29,42,56,.08); transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .au-card:hover { transform: translateY(-5px); box-shadow: 0 18px 40px rgba(29,42,56,.16); }
+    .au-card.resaltado { box-shadow: 0 0 0 3px var(--bd-accent), 0 18px 40px rgba(29,42,56,.16); }
+    .au-cabecera { display: flex; align-items: center; gap: 16px; padding: 22px 66px 18px 22px; color: #fff; }
+    .au-inicial {
+      width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none;
+      background: rgba(255,255,255,.18); font-family: Lora, serif; font-size: 30px; border: 2px solid rgba(255,255,255,.4);
+    }
+    .au-cabecera h3 { font-family: Lora, serif; font-size: 20px; margin: 0 0 3px; }
+    .au-cabecera small { color: rgba(255,255,255,.8); font-size: 12.5px; }
+    .au-cuerpo { padding: 18px 22px 22px; }
+    .au-cuerpo p { font-size: 14px; line-height: 1.65; margin: 0 0 12px; }
+    .au-dato { background: rgba(198,134,46,.12); border-radius: 10px; padding: 12px 14px; }
+    .au-libros { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .au-libro {
+      font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--bd-line); color: var(--bd-ink); transition: all .2s;
+    }
+    .au-libro:hover { background: var(--bd-accent); color: #fff; border-color: var(--bd-accent); }
+    .au-escuchar {
+      position: absolute; top: 18px; right: 18px; border: none; background: rgba(255,255,255,.2); color: #fff;
+      width: 38px; height: 38px; border-radius: 50%; cursor: pointer; font-size: 17px; transition: transform .2s;
+    }
+    .au-escuchar:hover { transform: scale(1.12); }
+  </style>
+</head>
+<body>
+  <?!= include('TemaOscuro'); ?>
+  <?!= include('Ambiente'); ?>
+  <?!= include('HeaderGuest', {baseUrl: baseUrl, consulta: ''}); ?>
+
+  <main class="bd-body">
+    <h3 class="bd-h">Conoce a los autores</h3>
+    <p class="bd-sub">Quiénes fueron, de dónde venían y un dato curioso de cada uno. Toca 🔊 para escuchar su historia.</p>
+
+    <div class="au-grid">
+      <? for (var i = 0; i < autoresInfo.length; i++) { var autor = autoresInfo[i]; ?>
+        <article class="au-card am-revelar" id="autor-<?= i ?>" data-nombre="<?= autor.nombre ?>">
+          <div class="au-cabecera" style="background: linear-gradient(135deg, <?= autor.colorA ?>, <?= autor.colorB ?>);">
+            <span class="au-inicial"><?= autor.nombre.charAt(0) ?></span>
+            <div>
+              <h3><?= autor.nombre ?></h3>
+              <small><?= autor.pais ?> · <?= autor.anios ?></small>
+            </div>
+            <button class="au-escuchar" type="button" title="Escuchar biografía" data-texto="<?= autor.nombre ?>. <?= autor.bio ?> Dato curioso: <?= autor.dato ?>">🔊</button>
+          </div>
+          <div class="au-cuerpo">
+            <p><?= autor.bio ?></p>
+            <p class="au-dato">💡 <b>Dato curioso:</b> <?= autor.dato ?></p>
+            <div class="au-libros">
+              <? for (var j = 0; j < autor.libros.length; j++) { ?>
+                <a class="au-libro" href="<?= baseUrl ?>?page=lector&id=<?= autor.libros[j].id ?>">📖 <?= autor.libros[j].titulo ?></a>
+              <? } ?>
+            </div>
+          </div>
+        </article>
+      <? } ?>
+    </div>
+  </main>
+
+  <?!= include('Footer'); ?>
+
+  <script>
+    var autorSeleccionado = <?!= JSON.stringify(autorSeleccionado) ?>;
+
+    // Salta al autor que venía en la URL y lo resalta.
+    if (autorSeleccionado) {
+      document.querySelectorAll('.au-card').forEach(function (tarjeta) {
+        if (tarjeta.getAttribute('data-nombre') === autorSeleccionado) {
+          tarjeta.classList.add('resaltado', 'visible');
+          setTimeout(function () { tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300);
+        }
+      });
+    }
+
+    // Escuchar la biografía en voz alta.
+    var botonSonando = null;
+    document.querySelectorAll('.au-escuchar').forEach(function (boton) {
+      boton.addEventListener('click', function () {
+        if (!('speechSynthesis' in window)) { BDAmbiente.toast('Tu navegador no puede leer en voz alta'); return; }
+        var eraEste = botonSonando === boton;
+        speechSynthesis.cancel();
+        if (botonSonando) { botonSonando.textContent = '🔊'; }
+        botonSonando = null;
+        BDAmbiente.atenuar(false);
+        if (eraEste) { return; }
+
+        var frase = new SpeechSynthesisUtterance(boton.getAttribute('data-texto'));
+        var voz = speechSynthesis.getVoices().filter(function (v) { return v.lang.toLowerCase().indexOf('es') === 0; })[0];
+        frase.lang = voz ? voz.lang : 'es-CO';
+        if (voz) { frase.voice = voz; }
+        frase.onend = function () { boton.textContent = '🔊'; botonSonando = null; BDAmbiente.atenuar(false); };
+        boton.textContent = '⏹';
+        botonSonando = boton;
+        BDAmbiente.atenuar(true);
+        BDLectura.marcar('voz');
+        speechSynthesis.speak(frase);
+      });
+    });
+    if ('speechSynthesis' in window) { speechSynthesis.getVoices(); }
+  </script>
+</body>
+</html>

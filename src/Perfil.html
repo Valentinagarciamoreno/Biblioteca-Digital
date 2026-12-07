@@ -1,19 +1,77 @@
 <!--
-  Perfil.html — datos de la cuenta, estadísticas de lectura, un libro
-  destacado en promoción, recomendaciones, tus favoritos, e historial.
-  "historial", "destacado", "recomendados" y "librosResumen" los calcula
-  Code.gs (doGet) y llegan ya listos. La sección "Tus favoritos" es la
-  única que se arma aquí mismo, en el navegador, porque los favoritos
-  viven en localStorage (ver Favoritos.html) y el servidor no los conoce.
+  Perfil.html — "Mi lectura": estadísticas reales de lectura, meta diaria,
+  gráfica de la semana, logros, libros en curso, citas guardadas,
+  recomendaciones, el libro destacado y los favoritos.
+  Casi todo se arma aquí, en el navegador, con los datos que guarda
+  BDLectura (ver Ambiente.html) en localStorage, porque todavía no hay
+  cuentas reales en el servidor. "destacado", "recomendados" y
+  "librosResumen" los calcula Code.gs.
 -->
 <!DOCTYPE html>
 <html>
 <head>
   <base target="_top">
   <?!= include('Stylesheet'); ?>
+  <style>
+    .pf-stats { grid-template-columns: repeat(4, 1fr); }
+    @media (max-width: 800px) { .pf-stats { grid-template-columns: repeat(2, 1fr); } }
+    .pf-stat { position: relative; overflow: hidden; }
+    .pf-stat .icono { position: absolute; right: 14px; top: 12px; font-size: 26px; opacity: .85; }
+
+    .pf-panel { display: grid; grid-template-columns: 300px 1fr; gap: 24px; margin-bottom: 36px; }
+    @media (max-width: 800px) { .pf-panel { grid-template-columns: 1fr; } }
+    .pf-caja { background: var(--bd-card); border-radius: 14px; padding: 22px; box-shadow: inset 0 0 0 1px rgba(29,42,56,.06); color: var(--bd-ink); }
+    .pf-caja h4 { font-family: Lora, serif; font-size: 16px; margin: 0 0 14px; }
+
+    /* Anillo de la meta diaria */
+    .pf-anillo { position: relative; width: 170px; height: 170px; margin: 0 auto 14px; }
+    .pf-anillo svg { transform: rotate(-90deg); }
+    .pf-anillo circle { fill: none; stroke-width: 14; }
+    .pf-anillo .fondo { stroke: var(--bd-line); }
+    .pf-anillo .avance { stroke: var(--bd-accent); stroke-linecap: round; transition: stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1); }
+    .pf-anillo-texto { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+    .pf-anillo-texto b { font-family: Lora, serif; font-size: 30px; display: block; }
+    .pf-anillo-texto small { color: var(--bd-muted); font-size: 12px; }
+    .pf-metas { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+
+    /* Gráfica de la semana */
+    .pf-semana { display: flex; align-items: flex-end; gap: 12px; height: 170px; padding-top: 10px; }
+    .pf-dia { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+    .pf-dia i { width: 100%; max-width: 38px; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, #E0A85A, var(--bd-accent)); height: 0; transition: height 1s cubic-bezier(.2,.8,.2,1); min-height: 4px; }
+    .pf-dia.hoy i { background: linear-gradient(180deg, #7fb2e0, var(--bd-link)); }
+    .pf-dia small { font-size: 11.5px; color: var(--bd-muted); }
+    .pf-dia b { font-size: 11.5px; color: var(--bd-ink); font-weight: 600; }
+
+    /* Logros */
+    .pf-logros { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-bottom: 36px; }
+    .pf-logro { background: var(--bd-card); border-radius: 12px; padding: 16px; text-align: center; color: var(--bd-ink); transition: transform .2s; }
+    .pf-logro:hover { transform: translateY(-3px); }
+    .pf-logro .icono { font-size: 34px; display: block; margin-bottom: 6px; }
+    .pf-logro b { font-size: 13.5px; display: block; }
+    .pf-logro small { font-size: 11.5px; color: var(--bd-muted); }
+    .pf-logro.bloqueado .icono { filter: grayscale(1); opacity: .35; }
+    .pf-logro.bloqueado b { color: var(--bd-muted); }
+    .pf-logro.ganado { box-shadow: 0 0 0 2px var(--bd-accent); animation: pf-brillo 2.5s ease-in-out infinite; }
+    @keyframes pf-brillo { 50% { box-shadow: 0 0 0 2px var(--bd-accent), 0 0 18px rgba(198,134,46,.45); } }
+
+    /* En curso */
+    .pf-curso { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--bd-line); color: var(--bd-ink); }
+    .pf-curso .barra { height: 6px; border-radius: 3px; background: var(--bd-line); margin-top: 6px; overflow: hidden; width: 200px; max-width: 40vw; }
+    .pf-curso .barra i { display: block; height: 100%; background: var(--bd-accent); }
+    .pf-curso .derecha { margin-left: auto; font-size: 12.5px; color: var(--bd-muted); text-align: right; }
+
+    /* Citas */
+    .pf-citas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+    .pf-cita { position: relative; background: var(--bd-card); border-radius: 12px; padding: 18px 18px 14px; color: var(--bd-ink); border-left: 4px solid var(--bd-accent); }
+    .pf-cita p { font-family: Lora, serif; font-style: italic; font-size: 14.5px; line-height: 1.6; margin: 0 0 8px; }
+    .pf-cita small { color: var(--bd-muted); font-size: 12px; }
+    .pf-cita button { position: absolute; top: 8px; right: 8px; border: none; background: none; color: var(--bd-muted); cursor: pointer; font-size: 14px; }
+    .pf-seccion { margin-top: 36px; }
+  </style>
 </head>
 <body>
   <?!= include('TemaOscuro'); ?>
+  <?!= include('Ambiente'); ?>
   <?!= include('HeaderAuth', {baseUrl: baseUrl}); ?>
 
   <main class="bd-body">
@@ -21,25 +79,47 @@
       <span class="pf-avatar">V</span>
       <div>
         <p class="pf-name">Valentina García</p>
-        <p class="pf-mail">valentina@correo.com</p>
+        <p class="pf-mail" id="frase-animo">valentina@correo.com</p>
       </div>
     </div>
 
     <div class="pf-stats">
-      <div class="pf-stat"><b>12</b><span>Libros leídos</span></div>
-      <!-- El número de Favoritos ya NO es fijo: lo calcula el JavaScript
-           de abajo (pintarSeccionFavoritos), contando lo que hay guardado
-           en el navegador. Empieza en 0 y se actualiza solo. -->
-      <div class="pf-stat"><b id="stat-favoritos">0</b><span>Favoritos</span></div>
-      <div class="pf-stat"><b>1</b><span>En curso</span></div>
+      <div class="pf-stat am-revelar"><span class="icono">🏆</span><b data-contar="terminados">0</b><span>Libros terminados</span></div>
+      <div class="pf-stat am-revelar"><span class="icono">📄</span><b data-contar="paginas">0</b><span>Páginas leídas</span></div>
+      <div class="pf-stat am-revelar"><span class="icono">⏱️</span><b data-contar="minutos">0</b><span>Minutos leyendo</span></div>
+      <div class="pf-stat am-revelar"><span class="icono">🔥</span><b data-contar="racha">0</b><span>Días seguidos</span></div>
     </div>
 
-    <!--
-      Banner del libro "destacado". Es publicidad interna (promociona un
-      libro del propio catálogo, no de terceros), pensada para que el
-      Perfil no se sienta solo como una lista de datos.
-    -->
-    <div class="pf-promo">
+    <div class="pf-panel">
+      <div class="pf-caja am-revelar">
+        <h4>🎯 Meta de hoy</h4>
+        <div class="pf-anillo">
+          <svg width="170" height="170" viewBox="0 0 170 170">
+            <circle class="fondo" cx="85" cy="85" r="70"></circle>
+            <circle class="avance" id="anillo" cx="85" cy="85" r="70" stroke-dasharray="439.8" stroke-dashoffset="439.8"></circle>
+          </svg>
+          <div class="pf-anillo-texto"><div><b id="meta-hoy">0</b><small id="meta-texto">de 10 min</small></div></div>
+        </div>
+        <div class="pf-metas">
+          <button class="am-chip" type="button" data-meta="5">5 min</button>
+          <button class="am-chip" type="button" data-meta="10">10 min</button>
+          <button class="am-chip" type="button" data-meta="20">20 min</button>
+          <button class="am-chip" type="button" data-meta="30">30 min</button>
+        </div>
+      </div>
+      <div class="pf-caja am-revelar">
+        <h4>📈 Tu semana de lectura (minutos)</h4>
+        <div class="pf-semana" id="semana"></div>
+      </div>
+    </div>
+
+    <h4 class="pf-hist-h am-revelar">🏅 Tus logros <small id="logros-cuenta" style="font-family: Inter, sans-serif; font-weight: 400; color: var(--bd-muted); font-size: 13px;"></small></h4>
+    <div class="pf-logros" id="logros"></div>
+
+    <h4 class="pf-hist-h am-revelar">📖 Tus libros</h4>
+    <div id="en-curso" class="am-revelar"></div>
+
+    <div class="pf-promo pf-seccion am-revelar">
       <div>
         <span class="pf-promo-tag">Destacado de la semana</span>
         <h4><?= destacado.titulo ?></h4>
@@ -48,46 +128,15 @@
       <a class="bd-btn" href="<?= baseUrl ?>?page=lector&id=<?= destacado.id ?>">Leer ahora</a>
     </div>
 
-    <!--
-      Recomendaciones: Code.gs las calculó buscando libros de los mismos
-      autores que ya aparecen en el historial de abajo. Reutilizamos las
-      mismas clases de tarjeta (bd-grid / bd-card) que en Inicio, así que
-      se ven igual de "llamativas" con su propia portada de color, su
-      corazón de favorito y su valoración.
-    -->
-    <h4 class="pf-hist-h">Recomendado para ti</h4>
-    <p class="pf-reco-note">Basado en los libros de tu historial de lectura.</p>
-    <div class="bd-grid cols-3">
-      <? for (var i = 0; i < recomendados.length; i++) { ?>
-        <a class="bd-card" href="<?= baseUrl ?>?page=lector&id=<?= recomendados[i].id ?>">
-          <div class="bd-cover" style="background: linear-gradient(135deg, <?= recomendados[i].colorA ?>, <?= recomendados[i].colorB ?>);">
-            <span class="bd-cover-inicial"><?= recomendados[i].titulo.charAt(0) ?></span>
-            <button class="bd-fav-btn" type="button" data-id="<?= recomendados[i].id ?>" title="Guardar en favoritos" onclick="alternarFavorito(this, event)">♡</button>
-          </div>
-          <p class="bd-title"><?= recomendados[i].titulo ?></p>
-          <p class="bd-author"><?= recomendados[i].autor ?></p>
-          <p class="bd-rating"><?= textoEstrellas(recomendados[i].valoracion) ?></p>
-        </a>
-      <? } ?>
-    </div>
+    <h4 class="pf-hist-h pf-seccion">💡 Recomendado para ti</h4>
+    <p class="pf-reco-note" id="reco-nota">Basado en los autores que has leído.</p>
+    <div class="bd-grid cols-3" id="recomendados"></div>
 
-    <!--
-      Tus favoritos: se llena con JavaScript (pintarSeccionFavoritos, más
-      abajo), leyendo los ids guardados en localStorage y buscando sus
-      datos en "catalogoLibros" (viene de librosResumen, calculado en
-      Code.gs). Empieza vacío mientras carga el script.
-    -->
-    <h4 class="pf-hist-h" style="margin-top: 32px;">Tus favoritos</h4>
+    <h4 class="pf-hist-h pf-seccion">❝ Tus citas guardadas</h4>
+    <div class="pf-citas" id="citas"></div>
+
+    <h4 class="pf-hist-h pf-seccion">♥ Tus favoritos</h4>
     <div class="bd-grid cols-3" id="favoritos-contenedor"></div>
-
-    <h4 class="pf-hist-h" style="margin-top: 32px;">Historial de lectura</h4>
-    <? for (var j = 0; j < historial.length; j++) { ?>
-      <div class="pf-hist-row">
-        <div class="pf-mini-cover" style="background: linear-gradient(135deg, <?= historial[j].libro.colorA ?>, <?= historial[j].libro.colorB ?>);"></div>
-        <span class="pf-hist-title"><?= historial[j].libro.titulo ?></span>
-        <span class="pf-hist-date"><?= historial[j].fecha ?></span>
-      </div>
-    <? } ?>
 
     <!-- "Cerrar sesión" por ahora solo regresa a Inicio: aún no hay sesión real que cerrar. -->
     <a class="bd-outline-btn pf-signout" href="<?= baseUrl ?>?page=inicio">Cerrar sesión</a>
@@ -97,56 +146,165 @@
   <?!= include('Favoritos'); ?>
 
   <script>
-    // El catálogo liviano (sin el texto de los libros) que arma Code.gs
-    // con resumenLibros(). Lo necesitamos aquí para poder mostrar las
-    // tarjetas de "Tus favoritos": localStorage solo guarda ids de
-    // números, así que hay que buscar el título/autor/color de cada uno
-    // en este catálogo.
     var catalogoLibros = <?!= JSON.stringify(librosResumen) ?>;
+    var recomendadosServidor = <?!= JSON.stringify(recomendados.map(function (l) { return l.id; })) ?>;
     var baseUrlPerfil = '<?= baseUrl ?>';
+
+    function escapar(texto) {
+      var div = document.createElement('div');
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+    function buscarLibro(id) {
+      return catalogoLibros.filter(function (l) { return String(l.id) === String(id); })[0];
+    }
+    function tarjeta(libro, esFavorito) {
+      return '<a class="bd-card am-revelar" href="' + baseUrlPerfil + '?page=lector&id=' + libro.id + '">' +
+        '<div class="bd-cover" style="background: linear-gradient(135deg,' + libro.colorA + ',' + libro.colorB + ')">' +
+          '<span class="bd-cover-inicial">' + escapar(libro.titulo.charAt(0)) + '</span>' +
+          '<button class="bd-fav-btn' + (esFavorito ? ' activo' : '') + '" type="button" data-id="' + libro.id + '" title="Favorito" onclick="alternarFavorito(this, event)">' + (esFavorito ? '♥' : '♡') + '</button>' +
+        '</div>' +
+        '<p class="bd-title">' + escapar(libro.titulo) + '</p>' +
+        '<p class="bd-author">' + escapar(libro.autor) + '</p>' +
+        '<p class="bd-rating">' + libro.estrellas + '</p>' +
+      '</a>';
+    }
+
+    // Números que "cuentan" desde 0 hasta su valor.
+    function contar(elemento, hasta) {
+      var inicio = null;
+      function paso(t) {
+        if (!inicio) { inicio = t; }
+        var avance = Math.min(1, (t - inicio) / 1200);
+        elemento.textContent = Math.round(hasta * (1 - Math.pow(1 - avance, 3)));
+        if (avance < 1) { requestAnimationFrame(paso); }
+      }
+      requestAnimationFrame(paso);
+    }
+
+    function pintarEstadisticas() {
+      var r = BDLectura.resumen();
+      document.querySelectorAll('[data-contar]').forEach(function (el) { contar(el, r[el.getAttribute('data-contar')]); });
+
+      var frases = r.racha >= 3 ? '🔥 ¡Llevas ' + r.racha + ' días seguidos leyendo!'
+        : r.terminados > 0 ? '🏆 Ya terminaste ' + r.terminados + (r.terminados === 1 ? ' libro' : ' libros') + '. ¡Sigue así!'
+        : r.paginas > 0 ? '📖 Vas muy bien, cada página cuenta.'
+        : '✨ Tu aventura lectora está por empezar.';
+      document.getElementById('frase-animo').textContent = frases;
+
+      // Meta diaria
+      var porcentaje = Math.min(1, r.minutosHoy / r.meta);
+      document.getElementById('meta-hoy').textContent = r.minutosHoy;
+      document.getElementById('meta-texto').textContent = 'de ' + r.meta + ' min' + (porcentaje >= 1 ? ' ✅' : '');
+      setTimeout(function () { document.getElementById('anillo').style.strokeDashoffset = 439.8 * (1 - porcentaje); }, 200);
+      document.querySelectorAll('[data-meta]').forEach(function (b) { b.classList.toggle('activo', Number(b.getAttribute('data-meta')) === r.meta); });
+
+      // Semana
+      var datos = BDLectura.datos();
+      var dias = [];
+      for (var i = 6; i >= 0; i--) {
+        var d = new Date(); d.setDate(d.getDate() - i);
+        dias.push({ fecha: d, minutos: Math.floor((datos.dias[BDLectura.hoy(d)] || 0) / 60), hoy: i === 0 });
+      }
+      var maximo = Math.max(r.meta, Math.max.apply(null, dias.map(function (x) { return x.minutos; })));
+      var nombres = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+      var semana = document.getElementById('semana');
+      semana.innerHTML = dias.map(function (x) {
+        return '<div class="pf-dia' + (x.hoy ? ' hoy' : '') + '"><b>' + x.minutos + '</b><i data-alto="' + Math.round(x.minutos / maximo * 100) + '"></i><small>' + (x.hoy ? 'Hoy' : nombres[x.fecha.getDay()]) + '</small></div>';
+      }).join('');
+      setTimeout(function () {
+        semana.querySelectorAll('i').forEach(function (barra) { barra.style.height = barra.getAttribute('data-alto') + '%'; });
+      }, 250);
+
+      // Logros
+      var ganados = datos.logros || [];
+      document.getElementById('logros-cuenta').textContent = ganados.length + ' de ' + BDLectura.LOGROS.length;
+      document.getElementById('logros').innerHTML = BDLectura.LOGROS.map(function (l) {
+        var tiene = ganados.indexOf(l.id) !== -1;
+        return '<div class="pf-logro am-revelar ' + (tiene ? 'ganado' : 'bloqueado') + '" title="' + escapar(l.detalle) + '">' +
+          '<span class="icono">' + l.icono + '</span><b>' + escapar(l.nombre) + '</b><small>' + escapar(l.detalle) + '</small></div>';
+      }).join('');
+
+      // Libros en curso y terminados
+      var ids = Object.keys(datos.libros).filter(function (id) { return datos.libros[id].paginas.length > 0 && buscarLibro(id); })
+        .sort(function (a, b) { return (datos.libros[b].ultimaVez || '').localeCompare(datos.libros[a].ultimaVez || ''); });
+      document.getElementById('en-curso').innerHTML = ids.length === 0
+        ? '<p class="bd-empty">Aún no has abierto ningún libro. ¡Elige uno en Inicio y aquí verás tu avance!</p>'
+        : ids.map(function (id) {
+            var l = datos.libros[id], libro = buscarLibro(id);
+            var pct = Math.round(l.paginas.length / libro.totalPaginas * 100);
+            return '<a class="pf-curso" href="' + baseUrlPerfil + '?page=lector&id=' + id + '">' +
+              '<span class="pf-mini-cover" style="background:linear-gradient(135deg,' + libro.colorA + ',' + libro.colorB + ')"></span>' +
+              '<div><span class="pf-hist-title">' + escapar(libro.titulo) + '</span><div class="barra"><i style="width:' + pct + '%"></i></div></div>' +
+              '<div class="derecha">' + (l.terminado ? '✅ Terminado' : pct + '% leído') + '<br>' + Math.round((l.segundos || 0) / 60) + ' min</div></a>';
+          }).join('');
+
+      // Recomendados: otros libros de los autores que ya leíste.
+      var autoresLeidos = ids.map(function (id) { return buscarLibro(id).autor; });
+      var reco = catalogoLibros.filter(function (l) { return autoresLeidos.indexOf(l.autor) !== -1 && ids.indexOf(String(l.id)) === -1; });
+      if (reco.length < 3) {
+        var extra = catalogoLibros.filter(function (l) { return ids.indexOf(String(l.id)) === -1 && reco.indexOf(l) === -1; })
+          .sort(function (a, b) { return recomendadosServidor.indexOf(b.id) - recomendadosServidor.indexOf(a.id); });
+        reco = reco.concat(extra);
+        if (autoresLeidos.length === 0) { document.getElementById('reco-nota').textContent = 'Para empezar, estos son muy queridos por los lectores.'; }
+      }
+      var favoritos = obtenerFavoritos();
+      document.getElementById('recomendados').innerHTML = reco.slice(0, 3).map(function (l) { return tarjeta(l, favoritos.indexOf(l.id) !== -1); }).join('');
+
+      pintarCitas();
+      BDAmbiente.revelar();
+    }
+
+    function pintarCitas() {
+      var citas = BDLectura.datos().citas;
+      var contenedor = document.getElementById('citas');
+      if (citas.length === 0) {
+        contenedor.innerHTML = '<p class="bd-empty">Mientras lees, toca el botón ❝ junto a un párrafo para guardar tus frases favoritas aquí.</p>';
+        return;
+      }
+      contenedor.innerHTML = citas.map(function (c, i) {
+        return '<div class="pf-cita am-revelar"><button type="button" title="Borrar cita" data-borrar="' + i + '">✕</button>' +
+          '<p>«' + escapar(c.texto) + '»</p><small>— ' + escapar(c.titulo) + '</small></div>';
+      }).join('');
+      contenedor.querySelectorAll('[data-borrar]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+          BDLectura.borrarCita(Number(boton.getAttribute('data-borrar')));
+          pintarCitas();
+          BDAmbiente.revelar();
+        });
+      });
+    }
+
+    document.querySelectorAll('[data-meta]').forEach(function (boton) {
+      boton.addEventListener('click', function () {
+        BDLectura.cambiarMeta(Number(boton.getAttribute('data-meta')));
+        BDAmbiente.toast('🎯 Nueva meta: ' + boton.getAttribute('data-meta') + ' minutos al día');
+        pintarEstadisticas();
+      });
+    });
 
     function pintarSeccionFavoritos() {
       var idsFavoritos = obtenerFavoritos();
       var contenedor = document.getElementById('favoritos-contenedor');
-
-      var librosFavoritos = catalogoLibros.filter(function (libro) {
-        return idsFavoritos.indexOf(libro.id) !== -1;
-      });
-
-      document.getElementById('stat-favoritos').textContent = librosFavoritos.length;
-
+      var librosFavoritos = catalogoLibros.filter(function (libro) { return idsFavoritos.indexOf(libro.id) !== -1; });
       if (librosFavoritos.length === 0) {
         contenedor.innerHTML = '<p class="bd-empty">Todavía no tienes favoritos. Toca el corazón ♡ de un libro para guardarlo aquí.</p>';
         return;
       }
-
-      // Armamos las tarjetas a mano con texto (no con las plantillas de
-      // Apps Script, porque esto corre en el navegador, después de que la
-      // página ya se envió). Es el mismo HTML que usan las otras tarjetas.
-      contenedor.innerHTML = librosFavoritos.map(function (libro) {
-        return (
-          '<a class="bd-card" href="' + baseUrlPerfil + '?page=lector&id=' + libro.id + '">' +
-            '<div class="bd-cover" style="background: linear-gradient(135deg,' + libro.colorA + ',' + libro.colorB + ')">' +
-              '<span class="bd-cover-inicial">' + libro.titulo.charAt(0) + '</span>' +
-              '<button class="bd-fav-btn activo" type="button" data-id="' + libro.id + '" title="Quitar de favoritos" onclick="alternarFavorito(this, event)">♥</button>' +
-            '</div>' +
-            '<p class="bd-title">' + libro.titulo + '</p>' +
-            '<p class="bd-author">' + libro.autor + '</p>' +
-            '<p class="bd-rating">' + libro.estrellas + '</p>' +
-          '</a>'
-        );
-      }).join('');
+      contenedor.innerHTML = librosFavoritos.map(function (libro) { return tarjeta(libro, true); }).join('');
+      BDAmbiente.revelar();
     }
 
-    // Favoritos.html llama a esta función automáticamente cada vez que se
-    // marca o desmarca un corazón en CUALQUIER parte de esta pantalla
-    // (recomendaciones o la propia sección de favoritos), para que la
-    // lista y el número de arriba se actualicen al instante.
+    // Favoritos.html llama a esta función cada vez que se marca o
+    // desmarca un corazón en esta pantalla.
     function alActualizarFavoritos() {
       pintarSeccionFavoritos();
     }
 
-    document.addEventListener('DOMContentLoaded', pintarSeccionFavoritos);
+    document.addEventListener('DOMContentLoaded', function () {
+      pintarEstadisticas();
+      pintarSeccionFavoritos();
+    });
   </script>
 </body>
 </html>

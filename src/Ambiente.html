@@ -1,0 +1,530 @@
+<!--
+  Ambiente.html — lo que le da "vida" a todas las pantallas:
+    1. Reproductor de música suave para leer (y sonido de lluvia). La
+       música NO es un archivo: la va inventando el navegador en tiempo
+       real con la Web Audio API, así que no tiene derechos de autor y no
+       pesa nada.
+    2. "BDLectura": guarda en el navegador (localStorage) cuánto has
+       leído: páginas, minutos por día, libros terminados, racha y logros.
+    3. Animaciones al aparecer las tarjetas, avisos flotantes ("toast") y
+       confeti para celebrar.
+  Se incluye en todas las pantallas, justo después de TemaOscuro.
+  Igual que en Stylesheet.html: aquí no se puede escribir ninguna
+  etiqueta de plantilla de Apps Script, ni siquiera en comentarios.
+-->
+<style>
+  /* ---------- Reproductor de música ---------- */
+  .am-player { position: fixed; left: 18px; bottom: 18px; z-index: 60; display: flex; align-items: flex-end; gap: 10px; }
+  .am-boton {
+    width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer; font-size: 22px;
+    background: linear-gradient(135deg, var(--bd-accent), #E0A85A); color: #fff;
+    box-shadow: 0 8px 24px rgba(198,134,46,.45); transition: transform .2s ease;
+  }
+  .am-boton:hover { transform: scale(1.08) rotate(-6deg); }
+  .am-boton.sonando { animation: am-latido 2.4s ease-in-out infinite; }
+  @keyframes am-latido { 0%,100% { box-shadow: 0 0 0 0 rgba(198,134,46,.55); } 50% { box-shadow: 0 0 0 14px rgba(198,134,46,0); } }
+  .am-panel {
+    display: none; background: var(--bd-card); color: var(--bd-ink); border-radius: 14px; padding: 14px 16px; width: 230px;
+    box-shadow: 0 16px 40px rgba(29,42,56,.22); font-size: 13.5px; animation: am-subir .25s ease;
+  }
+  .am-panel.abierto { display: block; }
+  .am-panel h5 { font-family: Lora, serif; font-size: 15px; margin: 0 0 10px; }
+  .am-fila { display: flex; align-items: center; justify-content: space-between; margin: 8px 0; gap: 8px; }
+  .am-chip {
+    border: 1px solid var(--bd-line); background: transparent; color: var(--bd-ink); border-radius: 999px;
+    padding: 6px 12px; cursor: pointer; font-size: 13px; font-family: Inter, sans-serif; transition: all .2s;
+  }
+  .am-chip.activo { background: var(--bd-accent); border-color: var(--bd-accent); color: #fff; }
+  .am-panel input[type=range] { width: 100%; accent-color: var(--bd-accent); }
+  .am-nota { font-size: 11.5px; color: var(--bd-muted); margin: 8px 0 0; }
+  .am-ondas { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; margin-left: 6px; }
+  .am-ondas i { width: 3px; background: var(--bd-accent); border-radius: 2px; animation: am-onda 1s ease-in-out infinite; }
+  .am-ondas i:nth-child(2) { animation-delay: .2s; } .am-ondas i:nth-child(3) { animation-delay: .4s; }
+  @keyframes am-onda { 0%,100% { height: 3px; } 50% { height: 14px; } }
+
+  /* ---------- Aviso flotante (toast) ---------- */
+  .am-toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 140%); z-index: 80;
+    background: var(--bd-slate); color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,.25); transition: transform .4s cubic-bezier(.2,1.4,.4,1), opacity .3s; max-width: 90vw; text-align: center;
+    opacity: 0; pointer-events: none;
+  }
+  .am-toast.visible { transform: translate(-50%, 0); opacity: 1; }
+
+  /* ---------- Aparecer al hacer scroll ---------- */
+  .am-revelar { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s ease; }
+  .am-revelar.visible { opacity: 1; transform: none; }
+
+  /* ---------- Portadas que se inclinan con el mouse ---------- */
+  .bd-card { transition: transform .25s ease; }
+  .bd-card:hover { transform: translateY(-6px); }
+  .bd-cover { transition: transform .25s ease, box-shadow .25s ease; transform-style: preserve-3d; }
+  .bd-card:hover .bd-cover { box-shadow: 0 18px 36px rgba(29,42,56,.28); }
+
+  /* ---------- Confeti ---------- */
+  .am-confeti { position: fixed; inset: 0; pointer-events: none; z-index: 90; }
+
+  @keyframes am-subir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .am-revelar { opacity: 1; transform: none; transition: none; }
+    .am-boton.sonando, .am-ondas i { animation: none; }
+  }
+</style>
+
+<div class="am-player">
+  <button class="am-boton" id="am-boton" type="button" title="Música para leer">🎵</button>
+  <div class="am-panel" id="am-panel">
+    <h5>Ambiente para leer <span class="am-ondas" id="am-ondas" style="display:none"><i></i><i></i><i></i></span></h5>
+    <div class="am-fila">
+      <button class="am-chip" id="am-musica" type="button">🎹 Música suave</button>
+      <button class="am-chip" id="am-lluvia" type="button">🌧️ Lluvia</button>
+    </div>
+    <div class="am-fila"><span>Volumen</span></div>
+    <input type="range" id="am-volumen" min="0" max="100" value="45">
+    <p class="am-nota">La música se compone sola mientras lees: nunca suena igual dos veces.</p>
+  </div>
+</div>
+<div class="am-toast" id="am-toast"></div>
+
+<script>
+  // =========================================================================
+  // 1. BDLectura — estadísticas de lectura guardadas en el navegador
+  // =========================================================================
+  var BDLectura = (function () {
+    var LLAVE = 'bd_lectura';
+
+    function hoy(fecha) {
+      var d = fecha || new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function leer() {
+      var datos;
+      try { datos = JSON.parse(localStorage.getItem(LLAVE) || '{}'); } catch (e) { datos = {}; }
+      datos.libros = datos.libros || {};
+      datos.dias = datos.dias || {};
+      datos.citas = datos.citas || [];
+      datos.meta = datos.meta || 10;
+      datos.marcas = datos.marcas || {};
+      return datos;
+    }
+
+    function guardar(datos) {
+      try { localStorage.setItem(LLAVE, JSON.stringify(datos)); } catch (e) { /* sin almacenamiento: no pasa nada */ }
+    }
+
+    function libro(datos, id, totalPaginas) {
+      var l = datos.libros[id] || { paginas: [], ultimaPagina: 0, segundos: 0, terminado: false };
+      if (totalPaginas) { l.total = totalPaginas; }
+      datos.libros[id] = l;
+      return l;
+    }
+
+    // Devuelve la lista de logros que se acaban de desbloquear.
+    function revisarLogros(datos) {
+      var antes = datos.logros || [];
+      var r = resumenDe(datos);
+      var ahora = LOGROS.filter(function (logro) { return logro.cumple(r, datos); }).map(function (l) { return l.id; });
+      datos.logros = ahora;
+      return LOGROS.filter(function (l) { return ahora.indexOf(l.id) !== -1 && antes.indexOf(l.id) === -1; });
+    }
+
+    function avisarLogros(nuevos) {
+      nuevos.forEach(function (logro, i) {
+        setTimeout(function () {
+          BDAmbiente.toast(logro.icono + ' ¡Logro desbloqueado: ' + logro.nombre + '!');
+          BDAmbiente.confeti(70);
+        }, 900 * i);
+      });
+    }
+
+    var LOGROS = [
+      { id: 'primera',   icono: '📖', nombre: 'Primera página',   detalle: 'Lee tu primera página.',            cumple: function (r) { return r.paginas >= 1; } },
+      { id: 'terminado', icono: '🏆', nombre: 'Fin del viaje',    detalle: 'Termina tu primer libro.',          cumple: function (r) { return r.terminados >= 1; } },
+      { id: 'tres',      icono: '📚', nombre: 'Devoralibros',     detalle: 'Termina 3 libros.',                 cumple: function (r) { return r.terminados >= 3; } },
+      { id: 'racha3',    icono: '🔥', nombre: 'En racha',         detalle: 'Lee 3 días seguidos.',              cumple: function (r) { return r.racha >= 3; } },
+      { id: 'media',     icono: '⏱️', nombre: 'Media hora mágica', detalle: 'Suma 30 minutos de lectura.',       cumple: function (r) { return r.minutos >= 30; } },
+      { id: 'meta',      icono: '🎯', nombre: 'Meta cumplida',    detalle: 'Cumple tu meta diaria.',            cumple: function (r) { return r.minutosHoy >= r.meta; } },
+      { id: 'autores',   icono: '🧭', nombre: 'Exploradora',      detalle: 'Lee libros de 3 autores distintos.', cumple: function (r) { return r.autores >= 3; } },
+      { id: 'voz',       icono: '🎧', nombre: 'Oídos lectores',   detalle: 'Escucha un libro en voz alta.',     cumple: function (r, d) { return !!d.marcas.voz; } },
+      { id: 'noche',     icono: '🌙', nombre: 'Lectora nocturna', detalle: 'Lee después de las 9 de la noche.', cumple: function (r, d) { return !!d.marcas.noche; } },
+      { id: 'cita',      icono: '❝',  nombre: 'Coleccionista',    detalle: 'Guarda tu primera cita.',           cumple: function (r, d) { return d.citas.length >= 1; } }
+    ];
+
+    function resumenDe(datos) {
+      var ids = Object.keys(datos.libros);
+      var paginas = 0, terminados = 0, enCurso = 0, segundos = 0;
+      ids.forEach(function (id) {
+        var l = datos.libros[id];
+        paginas += l.paginas.length;
+        segundos += l.segundos || 0;
+        if (l.terminado) { terminados++; } else if (l.paginas.length > 0) { enCurso++; }
+      });
+
+      // Racha: días seguidos (hasta hoy, o hasta ayer si hoy aún no lee) con al menos 1 minuto.
+      var racha = 0;
+      var dia = new Date();
+      if (!(datos.dias[hoy(dia)] >= 60)) { dia.setDate(dia.getDate() - 1); }
+      while (datos.dias[hoy(dia)] >= 60) { racha++; dia.setDate(dia.getDate() - 1); }
+
+      var autores = {};
+      ids.forEach(function (id) { if (datos.libros[id].autor) { autores[datos.libros[id].autor] = true; } });
+
+      return {
+        paginas: paginas, terminados: terminados, enCurso: enCurso,
+        minutos: Math.floor(segundos / 60),
+        minutosHoy: Math.floor((datos.dias[hoy()] || 0) / 60),
+        meta: datos.meta, racha: racha, autores: Object.keys(autores).length
+      };
+    }
+
+    return {
+      hoy: hoy,
+      LOGROS: LOGROS,
+      datos: leer,
+      resumen: function () { return resumenDe(leer()); },
+
+      // Se llama cada vez que se muestra una página de un libro.
+      marcarPagina: function (id, indice, total, autor) {
+        var datos = leer();
+        var l = libro(datos, id, total);
+        l.autor = autor;
+        l.ultimaPagina = indice;
+        l.ultimaVez = new Date().toISOString();
+        if (l.paginas.indexOf(indice) === -1) { l.paginas.push(indice); }
+        var acabaDeTerminar = !l.terminado && l.paginas.length >= total;
+        if (acabaDeTerminar) { l.terminado = true; }
+        if (new Date().getHours() >= 21) { datos.marcas.noche = true; }
+        var nuevos = revisarLogros(datos);
+        guardar(datos);
+        avisarLogros(nuevos);
+        return acabaDeTerminar;
+      },
+
+      // Suma segundos de lectura activa al libro y al día de hoy.
+      sumarTiempo: function (id, segundos) {
+        var datos = leer();
+        var l = libro(datos, id);
+        l.segundos = (l.segundos || 0) + segundos;
+        datos.dias[hoy()] = (datos.dias[hoy()] || 0) + segundos;
+        var nuevos = revisarLogros(datos);
+        guardar(datos);
+        avisarLogros(nuevos);
+      },
+
+      marcar: function (nombre) {
+        var datos = leer();
+        datos.marcas[nombre] = true;
+        var nuevos = revisarLogros(datos);
+        guardar(datos);
+        avisarLogros(nuevos);
+      },
+
+      guardarCita: function (texto, libroId, titulo) {
+        var datos = leer();
+        var yaEsta = datos.citas.some(function (c) { return c.texto === texto; });
+        if (!yaEsta) { datos.citas.unshift({ texto: texto, libroId: libroId, titulo: titulo, fecha: hoy() }); }
+        var nuevos = revisarLogros(datos);
+        guardar(datos);
+        avisarLogros(nuevos);
+        return !yaEsta;
+      },
+
+      borrarCita: function (indice) {
+        var datos = leer();
+        datos.citas.splice(indice, 1);
+        guardar(datos);
+      },
+
+      cambiarMeta: function (minutos) {
+        var datos = leer();
+        datos.meta = minutos;
+        guardar(datos);
+      }
+    };
+  })();
+
+  // =========================================================================
+  // 2. BDAmbiente — música generativa, lluvia, avisos, confeti, animaciones
+  // =========================================================================
+  var BDAmbiente = (function () {
+    var LLAVE = 'bd_ambiente';
+    var ctx = null, salida = null, eco = null;
+    var musicaActiva = false, lluviaActiva = false, temporizador = null, ruidoLluvia = null, gananciaLluvia = null;
+    var volumen = 0.45, atenuado = false;
+
+    // Acordes suaves (Do mayor 7, La menor 7, Fa mayor 7, Sol 6) en Hz.
+    var ACORDES = [
+      [130.81, 196.00, 246.94, 329.63],
+      [110.00, 164.81, 196.00, 261.63],
+      [87.31, 130.81, 164.81, 220.00],
+      [98.00, 146.83, 196.00, 246.94]
+    ];
+    // Escala pentatónica para la "melodía" de piano: siempre suena bonita.
+    var NOTAS = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.5, 1174.7];
+    var paso = 0;
+
+    function preferencias() {
+      try { return JSON.parse(localStorage.getItem(LLAVE) || '{}'); } catch (e) { return {}; }
+    }
+    function guardarPreferencias() {
+      try { localStorage.setItem(LLAVE, JSON.stringify({ musica: musicaActiva, lluvia: lluviaActiva, volumen: volumen })); } catch (e) { /* nada */ }
+    }
+
+    function iniciarAudio() {
+      if (ctx) { if (ctx.state === 'suspended') { ctx.resume(); } return; }
+      var Contexto = window.AudioContext || window.webkitAudioContext;
+      if (!Contexto) { return; }
+      ctx = new Contexto();
+      salida = ctx.createGain();
+      salida.gain.value = volumenReal();
+      salida.connect(ctx.destination);
+
+      // Eco suave: le da sensación de "sala" a la música.
+      eco = ctx.createDelay();
+      eco.delayTime.value = 0.42;
+      var retorno = ctx.createGain();
+      retorno.gain.value = 0.38;
+      var filtroEco = ctx.createBiquadFilter();
+      filtroEco.type = 'lowpass';
+      filtroEco.frequency.value = 1800;
+      eco.connect(filtroEco); filtroEco.connect(retorno); retorno.connect(eco);
+      filtroEco.connect(salida);
+    }
+
+    function volumenReal() { return volumen * (atenuado ? 0.25 : 1) * 0.5; }
+
+    function aplicarVolumen() {
+      if (salida) { salida.gain.setTargetAtTime(volumenReal(), ctx.currentTime, 0.3); }
+    }
+
+    // Un acorde largo y difuminado (pad).
+    function tocarAcorde(frecuencias, inicio, duracion) {
+      var filtro = ctx.createBiquadFilter();
+      filtro.type = 'lowpass';
+      filtro.frequency.value = 900;
+      filtro.connect(salida);
+      frecuencias.forEach(function (f, i) {
+        var osc = ctx.createOscillator();
+        var g = ctx.createGain();
+        osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = f;
+        osc.detune.value = (Math.random() - 0.5) * 8;
+        g.gain.setValueAtTime(0.0001, inicio);
+        g.gain.exponentialRampToValueAtTime(0.06, inicio + 2.2);
+        g.gain.exponentialRampToValueAtTime(0.0001, inicio + duracion);
+        osc.connect(g); g.connect(filtro);
+        osc.start(inicio); osc.stop(inicio + duracion + 0.1);
+      });
+    }
+
+    // Una nota corta tipo piano / caja de música.
+    function tocarNota(frecuencia, inicio) {
+      var osc = ctx.createOscillator();
+      var armonico = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = frecuencia;
+      armonico.type = 'sine'; armonico.frequency.value = frecuencia * 2;
+      var ga = ctx.createGain(); ga.gain.value = 0.18;
+      g.gain.setValueAtTime(0.0001, inicio);
+      g.gain.exponentialRampToValueAtTime(0.07, inicio + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, inicio + 2.6);
+      osc.connect(g); armonico.connect(ga); ga.connect(g);
+      g.connect(salida); g.connect(eco);
+      osc.start(inicio); armonico.start(inicio);
+      osc.stop(inicio + 2.7); armonico.stop(inicio + 2.7);
+    }
+
+    // Cada 4 segundos: un acorde nuevo cada 2 compases y algunas notas al azar.
+    function compas() {
+      if (!musicaActiva || !ctx) { return; }
+      var t = ctx.currentTime + 0.05;
+      if (paso % 2 === 0) { tocarAcorde(ACORDES[(paso / 2) % ACORDES.length], t, 8.5); }
+      var cuantas = 1 + Math.floor(Math.random() * 3);
+      for (var i = 0; i < cuantas; i++) {
+        if (Math.random() < 0.8) {
+          tocarNota(NOTAS[Math.floor(Math.random() * NOTAS.length)], t + i * (0.6 + Math.random() * 0.9));
+        }
+      }
+      paso++;
+    }
+
+    function prenderMusica() {
+      iniciarAudio();
+      if (!ctx || musicaActiva) { return; }
+      musicaActiva = true;
+      compas();
+      temporizador = setInterval(compas, 4000);
+      actualizarInterfaz();
+    }
+    function apagarMusica() {
+      musicaActiva = false;
+      clearInterval(temporizador);
+      actualizarInterfaz();
+    }
+
+    // Lluvia: ruido aleatorio filtrado, que suena como lluvia suave.
+    function prenderLluvia() {
+      iniciarAudio();
+      if (!ctx || lluviaActiva) { return; }
+      lluviaActiva = true;
+      var segundos = 2;
+      var buffer = ctx.createBuffer(1, ctx.sampleRate * segundos, ctx.sampleRate);
+      var datos = buffer.getChannelData(0);
+      var ultimo = 0;
+      for (var i = 0; i < datos.length; i++) {
+        var blanco = Math.random() * 2 - 1;
+        ultimo = (ultimo + 0.04 * blanco) / 1.04; // ruido "marrón": más grave y suave
+        datos[i] = ultimo * 3.2 + (Math.random() < 0.0008 ? (Math.random() - 0.5) * 0.6 : 0); // + gotitas
+      }
+      ruidoLluvia = ctx.createBufferSource();
+      ruidoLluvia.buffer = buffer;
+      ruidoLluvia.loop = true;
+      var filtro = ctx.createBiquadFilter();
+      filtro.type = 'bandpass'; filtro.frequency.value = 1100; filtro.Q.value = 0.5;
+      gananciaLluvia = ctx.createGain();
+      gananciaLluvia.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gananciaLluvia.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 2);
+      ruidoLluvia.connect(filtro); filtro.connect(gananciaLluvia); gananciaLluvia.connect(salida);
+      ruidoLluvia.start();
+      actualizarInterfaz();
+    }
+    function apagarLluvia() {
+      lluviaActiva = false;
+      if (ruidoLluvia) {
+        gananciaLluvia.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4);
+        var fuente = ruidoLluvia;
+        setTimeout(function () { try { fuente.stop(); } catch (e) { /* ya paró */ } }, 1500);
+        ruidoLluvia = null;
+      }
+      actualizarInterfaz();
+    }
+
+    function actualizarInterfaz() {
+      var algo = musicaActiva || lluviaActiva;
+      var boton = document.getElementById('am-boton');
+      if (!boton) { return; }
+      boton.classList.toggle('sonando', algo);
+      document.getElementById('am-musica').classList.toggle('activo', musicaActiva);
+      document.getElementById('am-lluvia').classList.toggle('activo', lluviaActiva);
+      document.getElementById('am-ondas').style.display = algo ? 'inline-flex' : 'none';
+      guardarPreferencias();
+    }
+
+    function toast(mensaje) {
+      var t = document.getElementById('am-toast');
+      t.textContent = mensaje;
+      t.classList.add('visible');
+      clearTimeout(t._oculta);
+      t._oculta = setTimeout(function () { t.classList.remove('visible'); }, 3200);
+    }
+
+    function confeti(cantidad) {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+      var lienzo = document.createElement('canvas');
+      lienzo.className = 'am-confeti';
+      lienzo.width = window.innerWidth; lienzo.height = window.innerHeight;
+      document.body.appendChild(lienzo);
+      var c = lienzo.getContext('2d');
+      var colores = ['#C6862E', '#E0A85A', '#2A5C8A', '#93607B', '#46614F', '#F2D16B'];
+      var piezas = [];
+      for (var i = 0; i < (cantidad || 120); i++) {
+        piezas.push({
+          x: lienzo.width / 2 + (Math.random() - 0.5) * 200, y: lienzo.height * 0.35,
+          vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 4,
+          r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+          w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, color: colores[i % colores.length]
+        });
+      }
+      var cuadros = 0;
+      (function animar() {
+        c.clearRect(0, 0, lienzo.width, lienzo.height);
+        piezas.forEach(function (p) {
+          p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+          c.save(); c.translate(p.x, p.y); c.rotate(p.r);
+          c.fillStyle = p.color; c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2)));
+          c.restore();
+        });
+        if (++cuadros < 170) { requestAnimationFrame(animar); } else { lienzo.remove(); }
+      })();
+    }
+
+    // Hace aparecer suavemente los elementos con la clase "am-revelar".
+    function revelar() {
+      var elementos = document.querySelectorAll('.am-revelar:not(.visible)');
+      if (!('IntersectionObserver' in window)) {
+        elementos.forEach(function (el) { el.classList.add('visible'); });
+        return;
+      }
+      var observador = new IntersectionObserver(function (entradas) {
+        entradas.forEach(function (entrada) {
+          if (entrada.isIntersecting) { entrada.target.classList.add('visible'); observador.unobserve(entrada.target); }
+        });
+      }, { threshold: 0.12 });
+      elementos.forEach(function (el) { observador.observe(el); });
+    }
+
+    // Las portadas se inclinan en 3D siguiendo el mouse.
+    function inclinarPortadas() {
+      document.addEventListener('mousemove', function (e) {
+        var portada = e.target.closest && e.target.closest('.bd-cover');
+        if (!portada) { return; }
+        var caja = portada.getBoundingClientRect();
+        var x = (e.clientX - caja.left) / caja.width - 0.5;
+        var y = (e.clientY - caja.top) / caja.height - 0.5;
+        portada.style.transform = 'perspective(600px) rotateY(' + (x * 14) + 'deg) rotateX(' + (-y * 14) + 'deg)';
+      });
+      document.addEventListener('mouseout', function (e) {
+        var portada = e.target.closest && e.target.closest('.bd-cover');
+        if (portada && !portada.contains(e.relatedTarget)) { portada.style.transform = ''; }
+      });
+    }
+
+    function iniciar() {
+      var prefs = preferencias();
+      if (typeof prefs.volumen === 'number') { volumen = prefs.volumen; }
+      document.getElementById('am-volumen').value = Math.round(volumen * 100);
+
+      document.getElementById('am-boton').addEventListener('click', function () {
+        var panel = document.getElementById('am-panel');
+        var abrir = !panel.classList.contains('abierto');
+        panel.classList.toggle('abierto', abrir);
+        if (abrir && !musicaActiva && !lluviaActiva) { prenderMusica(); }
+      });
+      document.getElementById('am-musica').addEventListener('click', function () { musicaActiva ? apagarMusica() : prenderMusica(); });
+      document.getElementById('am-lluvia').addEventListener('click', function () { lluviaActiva ? apagarLluvia() : prenderLluvia(); });
+      document.getElementById('am-volumen').addEventListener('input', function () {
+        volumen = this.value / 100; aplicarVolumen(); guardarPreferencias();
+      });
+
+      // Si la música estaba sonando en la pantalla anterior, sigue sonando
+      // apenas la persona toque cualquier parte (los navegadores no dejan
+      // reproducir sonido sin que la persona haga algo primero).
+      if (prefs.musica || prefs.lluvia) {
+        document.getElementById('am-boton').classList.add('sonando');
+        var continuar = function () {
+          if (prefs.musica) { prenderMusica(); }
+          if (prefs.lluvia) { prenderLluvia(); }
+          document.removeEventListener('pointerdown', continuar, true);
+          document.removeEventListener('keydown', continuar, true);
+        };
+        document.addEventListener('pointerdown', continuar, true);
+        document.addEventListener('keydown', continuar, true);
+      }
+
+      revelar();
+      inclinarPortadas();
+    }
+
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', iniciar); } else { iniciar(); }
+
+    return {
+      toast: toast,
+      confeti: confeti,
+      revelar: revelar,
+      // La voz del lector baja la música mientras habla.
+      atenuar: function (si) { atenuado = si; aplicarVolumen(); }
+    };
+  })();
+</script>

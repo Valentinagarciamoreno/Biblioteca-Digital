@@ -264,6 +264,95 @@ var AUTORES = LIBROS
   .sort();
 
 // ---------------------------------------------------------------------------
+// SINOPSIS Y ÁNIMOS DE CADA LIBRO
+// ---------------------------------------------------------------------------
+// "animos" sirve para la sección "¿Cómo te sientes hoy?": cada libro dice
+// para qué estados de ánimo es buena lectura. Se guarda aparte (por id)
+// para no hacer todavía más largo el arreglo LIBROS de arriba, y se le
+// "pega" a cada libro justo debajo.
+var ANIMOS = [
+  { clave: 'aventura',  emoji: '🗺️', nombre: 'Con ganas de aventura' },
+  { clave: 'romance',   emoji: '💗', nombre: 'Romántica' },
+  { clave: 'misterio',  emoji: '🕯️', nombre: 'Con ganas de misterio' },
+  { clave: 'reflexiva', emoji: '🤔', nombre: 'Reflexiva' },
+  { clave: 'reir',      emoji: '😄', nombre: 'Con ganas de sonreír' }
+];
+
+var INFO_LIBROS = {
+  1:  { animos: ['aventura', 'reir'], sinopsis: 'Un hidalgo de La Mancha lee tantos libros de caballerías que decide hacerse caballero andante y salir a buscar aventuras junto a su fiel escudero, Sancho Panza.' },
+  2:  { animos: ['reflexiva'], sinopsis: 'Gregorio Samsa despierta convertido en un enorme insecto, y su familia tiene que aprender a convivir con lo imposible.' },
+  3:  { animos: ['romance', 'reir'], sinopsis: 'Elizabeth Bennet y el orgulloso señor Darcy chocan una y otra vez, hasta descubrir que las primeras impresiones pueden engañar.' },
+  4:  { animos: ['misterio', 'reflexiva'], sinopsis: 'Un joven científico le da vida a una criatura y luego la abandona. La criatura, sola en el mundo, busca respuestas.' },
+  5:  { animos: ['misterio', 'reflexiva'], sinopsis: 'Raskólnikov, un estudiante pobre de San Petersburgo, comete un crimen y no logra escapar de su propia conciencia.' },
+  6:  { animos: ['aventura'], sinopsis: 'El joven Jim Hawkins encuentra el mapa de un tesoro y se embarca hacia una isla llena de piratas, entre ellos el astuto Long John Silver.' },
+  7:  { animos: ['misterio', 'reflexiva'], sinopsis: 'Un joven bellísimo desea que su retrato envejezca en su lugar. El deseo se cumple… y el cuadro guarda todos sus secretos.' },
+  8:  { animos: ['romance', 'misterio'], sinopsis: 'En los páramos de Yorkshire, el amor entre Catherine y Heathcliff es tan intenso como destructivo.' },
+  9:  { animos: ['reflexiva', 'misterio'], sinopsis: 'Josef K. es arrestado una mañana sin saber de qué lo acusan, y se pierde en un laberinto de tribunales.' },
+  10: { animos: ['reflexiva'], sinopsis: 'Un agrimensor llamado K. llega a una aldea e intenta, sin éxito, llegar al misterioso castillo que la gobierna.' }
+};
+
+LIBROS.forEach(function (libro) {
+  var info = INFO_LIBROS[libro.id] || { animos: [], sinopsis: '' };
+  libro.animos = info.animos;
+  libro.sinopsis = info.sinopsis;
+});
+
+// ---------------------------------------------------------------------------
+// AUTORES — biografía corta y un dato curioso de cada autor del catálogo
+// ---------------------------------------------------------------------------
+// Se muestran en la pantalla Autores (?page=autores). "nombre" tiene que
+// escribirse exactamente igual que en LIBROS para poder listar sus libros.
+var AUTORES_INFO = [
+  {
+    nombre: 'Miguel de Cervantes', anios: '1547 – 1616', pais: 'España', colorA: '#7A4A22', colorB: '#A66F35',
+    bio: 'Novelista, poeta y dramaturgo, considerado la máxima figura de la literatura en lengua española. Con Don Quijote creó lo que muchos llaman la primera novela moderna.',
+    dato: 'Perdió la movilidad de la mano izquierda en la batalla de Lepanto (1571); por eso lo apodaron «el manco de Lepanto». También pasó cinco años cautivo en Argel.'
+  },
+  {
+    nombre: 'Franz Kafka', anios: '1883 – 1924', pais: 'Praga (hoy República Checa)', colorA: '#3B3B3B', colorB: '#5C5C5C',
+    bio: 'Escritor nacido en Praga que escribía en alemán. Sus historias de personas atrapadas en situaciones absurdas dieron origen a la palabra «kafkiano».',
+    dato: 'Trabajaba en una compañía de seguros y escribía de noche. Le pidió a su amigo Max Brod que quemara sus manuscritos; Brod no lo hizo, y gracias a eso conocemos El proceso y El castillo.'
+  },
+  {
+    nombre: 'Jane Austen', anios: '1775 – 1817', pais: 'Inglaterra', colorA: '#6B3F52', colorB: '#93607B',
+    bio: 'Novelista que retrató con humor e ironía la vida de las familias de su época y el lugar de las mujeres en ella.',
+    dato: 'Sus novelas se publicaron sin su nombre: en la portada de la primera solo decía «By a Lady» («Por una dama»).'
+  },
+  {
+    nombre: 'Mary Shelley', anios: '1797 – 1851', pais: 'Inglaterra', colorA: '#2E4034', colorB: '#46614F',
+    bio: 'Escritora inglesa, autora de Frankenstein o el moderno Prometeo (1818), considerada una de las primeras novelas de ciencia ficción.',
+    dato: 'Empezó a escribir Frankenstein con apenas 18 años, en 1816, por un reto de contar historias de fantasmas con Lord Byron junto al lago de Ginebra.'
+  },
+  {
+    nombre: 'Fiódor Dostoyevski', anios: '1821 – 1881', pais: 'Rusia', colorA: '#4A2E2E', colorB: '#6E4444',
+    bio: 'Novelista ruso que exploró como pocos la mente humana, la culpa y la fe. Entre sus obras están Crimen y castigo y Los hermanos Karamázov.',
+    dato: 'En 1849 fue condenado a muerte. La pena se cambió en el último momento, frente al pelotón de fusilamiento, y pasó varios años en Siberia.'
+  },
+  {
+    nombre: 'Robert Louis Stevenson', anios: '1850 – 1894', pais: 'Escocia', colorA: '#1F5C63', colorB: '#2E8791',
+    bio: 'Escritor escocés de novelas de aventuras y misterio, autor de La isla del tesoro y de El extraño caso del doctor Jekyll y míster Hyde.',
+    dato: 'La isla del tesoro nació de un mapa imaginario que dibujó jugando con su hijastro. Pasó sus últimos años en Samoa, en el océano Pacífico.'
+  },
+  {
+    nombre: 'Oscar Wilde', anios: '1854 – 1900', pais: 'Irlanda', colorA: '#4B3B63', colorB: '#6E5590',
+    bio: 'Escritor irlandés famoso por su ingenio, sus obras de teatro y sus frases brillantes. El retrato de Dorian Gray es su única novela.',
+    dato: 'También escribió cuentos para niños, como El príncipe feliz y El gigante egoísta.'
+  },
+  {
+    nombre: 'Emily Brontë', anios: '1818 – 1848', pais: 'Inglaterra', colorA: '#33465A', colorB: '#4C6478',
+    bio: 'Poeta y novelista inglesa que vivió casi toda su vida en los páramos de Yorkshire, el paisaje que inspira su obra.',
+    dato: 'Publicó Cumbres Borrascosas (1847), su única novela, con el seudónimo masculino Ellis Bell. Sus hermanas Charlotte y Anne también fueron escritoras.'
+  }
+];
+
+// Agrega a cada autor la lista (liviana) de sus libros en el catálogo.
+AUTORES_INFO.forEach(function (autor) {
+  autor.libros = LIBROS
+    .filter(function (libro) { return libro.autor === autor.nombre; })
+    .map(function (libro) { return { id: libro.id, titulo: libro.titulo }; });
+});
+
+// ---------------------------------------------------------------------------
 // buscarLibroPorId — encuentra un libro dentro de LIBROS a partir de su id.
 // Si no lo encuentra, devuelve null (así el código que lo llama puede
 // decidir qué hacer, en vez de que se rompa por sorpresa).
@@ -302,7 +391,12 @@ function resumenLibros(lista) {
       autor: libro.autor,
       colorA: libro.colorA,
       colorB: libro.colorB,
-      estrellas: textoEstrellas(libro.valoracion)
+      estrellas: textoEstrellas(libro.valoracion),
+      sinopsis: libro.sinopsis,
+      animos: libro.animos,
+      totalPaginas: libro.paginas.length,
+      // Una frase corta de cada libro, para la "frase del día" de Inicio.
+      frase: libro.paginas[0].parrafos[0]
     };
   });
 }
@@ -363,7 +457,8 @@ function doGet(e) {
     registro: 'Registro',
     resultados: 'Resultados',
     lector: 'Lector',
-    perfil: 'Perfil'
+    perfil: 'Perfil',
+    autores: 'Autores'
   };
   // Si escriben una página que no existe, no se rompe: mostramos Inicio.
   var archivo = archivos[page] || 'Inicio';
@@ -376,6 +471,9 @@ function doGet(e) {
   tpl.autores = AUTORES; // para el menú desplegable de "filtrar por autor"
   tpl.textoEstrellas = textoEstrellas; // para poder llamarla desde cualquier pantalla
   tpl.librosResumen = resumenLibros(LIBROS); // el catálogo liviano, para los Favoritos
+  tpl.animos = ANIMOS; // para "¿Cómo te sientes hoy?"
+  tpl.autoresInfo = AUTORES_INFO; // biografías, para Inicio y la pantalla Autores
+  tpl.autorSeleccionado = params.autor || ''; // en Autores, a cuál autor saltar
 
   // baseUrl = la URL real de esta app (algo como
   // "https://script.google.com/macros/s/.../exec"). TODOS los enlaces del
@@ -436,6 +534,9 @@ function doGet(e) {
     tpl.similares = LIBROS.filter(function (l) {
       return l.autor === libro.autor && l.id !== libro.id;
     }).slice(0, 3);
+
+    // La tarjeta "Sobre el autor" que aparece debajo del texto.
+    tpl.autorLibro = AUTORES_INFO.filter(function (a) { return a.nombre === libro.autor; })[0] || null;
   }
 
   // Solo si vamos a mostrar el "Perfil" armamos el historial y las
