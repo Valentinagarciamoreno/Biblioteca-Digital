@@ -1,0 +1,9 @@
+<%-- Declaración JSP: se convierte en un método de la clase del servlet generado. --%>
+<%!
+    private String anioActual() {
+        return String.valueOf(java.time.Year.now().getValue());
+    }
+%>
+<footer class="pie">
+    Biblioteca Digital · Proyecto SENA · GA7-220501096-AA2-EV02 · © <%= anioActual() %>
+</footer>

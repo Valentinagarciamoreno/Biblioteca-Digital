@@ -1,0 +1,20 @@
+<%-- Fragmento incluido con la directiva <%@ include %> al inicio de cada página. --%>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<header class="barra">
+    <a class="marca" href="<c:url value='/'/>">📚 Biblioteca Digital</a>
+    <nav>
+        <a href="<c:url value='/libros'/>">Libros</a>
+        <c:choose>
+            <c:when test="${not empty sessionScope.usuarioSesion}">
+                <a href="<c:url value='/usuarios'/>">Usuarios</a>
+                <span class="saludo">Hola, <c:out value="${sessionScope.usuarioSesion.nombre}"/></span>
+                <a href="<c:url value='/sesion?accion=salir'/>">Salir</a>
+            </c:when>
+            <c:otherwise>
+                <a href="<c:url value='/sesion'/>">Iniciar sesión</a>
+                <a href="<c:url value='/usuarios?accion=nuevo'/>">Registrarse</a>
+            </c:otherwise>
+        </c:choose>
+    </nav>
+</header>

@@ -1,0 +1,8 @@
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<c:if test="${not empty mensajeFlash}"><p class="aviso ok" role="status"><c:out value="${mensajeFlash}"/></p></c:if>
+<c:if test="${not empty errorFlash}"><p class="aviso error" role="alert"><c:out value="${errorFlash}"/></p></c:if>
+<c:if test="${not empty errores}">
+    <ul class="aviso error" role="alert">
+        <c:forEach var="e" items="${errores}"><li><c:out value="${e}"/></li></c:forEach>
+    </ul>
+</c:if>
